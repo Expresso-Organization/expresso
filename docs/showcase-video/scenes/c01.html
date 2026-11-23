@@ -23,14 +23,43 @@
 <div class="stage">
   <div class="window" id="win"></div>
   <div class="poster light" id="lightLayer"><span class="wm" id="wmLight">Expre<em>ss</em>o</span><span class="cap">.</span></div>
+  <!-- 마크: 설계서 표지의 로고 구성 그리드(docs/assets/brand/expresso-logo-grid-light.svg)를 선화로 그린 뒤 실제 로고로 채운다. 좌표는 Logo.tsx와 같다. -->
   <svg class="mark" id="mark" viewBox="0 0 108 108" fill="none">
-    <defs>
-      <clipPath id="mc"><circle cx="44" cy="54" r="36"/></clipPath>
-      <mask id="mm"><rect width="108" height="108" fill="#fff"/><circle cx="44" cy="54" r="46.5" fill="#000"/></mask>
-    </defs>
-    <circle id="mHandle" cx="78.2" cy="54" r="19.8" stroke="#e0b486" stroke-width="8.5" mask="url(#mm)"/>
-    <rect id="mFill" x="0" y="58.96" width="108" height="49.04" fill="#9a4030" clip-path="url(#mc)"/>
-    <circle id="mCup" cx="44" cy="54" r="36" stroke="#9a4030" stroke-width="10"/>
+    <g id="gGuide" stroke="#E0B486" stroke-width="0.6">
+      <line x1="3" y1="3" x2="3" y2="105"/>
+      <line x1="102.25" y1="3" x2="102.25" y2="105"/>
+      <line x1="-7" y1="13" x2="112.25" y2="13"/>
+      <line x1="-7" y1="95" x2="112.25" y2="95"/>
+      <line x1="-7" y1="58.96" x2="112.25" y2="58.96"/>
+      <circle cx="44" cy="54" r="46.5" transform="rotate(-90 44 54)"/>
+    </g>
+    <g id="gDash" stroke="#9A4030" stroke-width="0.6" stroke-dasharray="2.2 1.6">
+      <path d="M 74.601 58.96 A 31 31 0 0 1 13.399 58.96"/>
+      <path d="M 84.256 77.275 A 24.05 24.05 0 1 1 84.256 30.725 M 89.177 65.014 A 15.55 15.55 0 1 1 89.177 42.986"/>
+    </g>
+    <!-- 실제 로고 면: 잔(테두리 + 커피)과 손잡이 -->
+    <path id="mCupFill" fill="#9a4030" fill-rule="evenodd" d="M 3 54 A 41 41 0 1 1 85 54 A 41 41 0 1 1 3 54 Z M 13.399 58.96 A 31 31 0 1 1 74.601 58.96 Z"/>
+    <path id="mHandleFill" fill="#e0b486" d="M 84.256 30.725 A 24.05 24.05 0 0 1 84.256 77.275 A 46.5 46.5 0 0 0 89.177 65.014 A 15.55 15.55 0 0 0 89.177 42.986 A 46.5 46.5 0 0 0 84.256 30.725 Z"/>
+    <g id="gLine" stroke="#9A4030" stroke-width="0.9" stroke-linejoin="round">
+      <path fill-rule="evenodd" d="M 44 13 A 41 41 0 1 1 44 95 A 41 41 0 1 1 44 13 Z M 13.399 58.96 A 31 31 0 1 1 74.601 58.96 Z"/>
+      <path d="M 84.256 30.725 A 24.05 24.05 0 0 1 84.256 77.275 A 46.5 46.5 0 0 0 89.177 65.014 A 15.55 15.55 0 0 0 89.177 42.986 A 46.5 46.5 0 0 0 84.256 30.725 Z"/>
+    </g>
+    <g id="gPts" fill="#FFFFFF" stroke="#A9793F" stroke-width="0.5">
+      <rect x="1.4" y="11.4" width="3.2" height="3.2"/>
+      <rect x="100.65" y="11.4" width="3.2" height="3.2"/>
+      <rect x="1.4" y="93.4" width="3.2" height="3.2"/>
+      <rect x="100.65" y="93.4" width="3.2" height="3.2"/>
+      <circle cx="44" cy="13" r="1.6"/>
+      <circle cx="44" cy="95" r="1.6"/>
+      <circle cx="3" cy="54" r="1.6"/>
+      <circle cx="102.25" cy="54" r="1.6"/>
+      <circle cx="13.399" cy="58.96" r="1.6"/>
+      <circle cx="74.601" cy="58.96" r="1.6"/>
+    </g>
+    <g id="gCtr" fill="#9A4030">
+      <circle cx="44" cy="54" r="0.9"/>
+      <circle cx="78.2" cy="54" r="0.9"/>
+    </g>
   </svg>
   <div class="dusk" id="dusk"><div class="poster"><span class="wm" id="wmDusk">Expre<em>ss</em>o</span><span class="cap">.</span></div></div>
 </div>
@@ -97,14 +126,27 @@ const ready = (async () => {
 
   // ── 3 ~ 6박 · 글자가 오른쪽으로 비켜서며 마크가 그려진다 ──
   tl.to(wms, { x: shift, duration: 2.4 * B, ease: "expo.inOut" }, 3 * B);
-  const cup = document.getElementById("mCup");
-  const len = 2 * Math.PI * 36;
-  gsap.set(cup, { strokeDasharray: len, strokeDashoffset: len, rotation: -90, svgOrigin: "44 54", opacity: 0 });
-  tl.set(cup, { opacity: 1 }, 3.6 * B);
-  gsap.set(["#mFill", "#mHandle"], { opacity: 0 });
-  tl.to(cup, { strokeDashoffset: 0, duration: 2 * B, ease: "power3.inOut" }, 3.6 * B);
-  tl.fromTo("#mFill", { opacity: 0 }, { opacity: 1, duration: 1.0 * B, ease: "power2.out" }, 5 * B);
-  tl.fromTo("#mHandle", { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 1.2 * B, ease: "expo.out" }, 5.2 * B);
+  // 선화: 안내선 → 구성 원 → 외곽선 → 점선 보조 호 · 기준점 → 실제 로고 면이 차오르고 선이 걷힌다
+  const drawIn = (els, at, dur, stagger) => els.forEach((el, i) => {
+    const len = el.getTotalLength();
+    gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
+    tl.to(el, { strokeDashoffset: 0, duration: dur, ease: "power2.inOut" }, at + i * stagger);
+  });
+  const guides = [...document.querySelectorAll("#gGuide > *")];
+  drawIn(guides.slice(0, 5), 1.35, 0.55, 0.06);                 // 안내선 다섯
+  drawIn(guides.slice(5), 1.6, 0.75, 0);                        // 구성 원(r 46.5)
+  drawIn([...document.querySelectorAll("#gLine path")], 1.8, 0.8, 0.12);   // 잔 · 손잡이 외곽선
+  tl.fromTo("#gDash", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power1.out", immediateRender: true }, 2.15);
+  const pts = [...document.querySelectorAll("#gPts > *, #gCtr > *")];
+  gsap.set(pts, { scale: 0, transformOrigin: "50% 50%" });
+  tl.to(pts, { scale: 1, duration: 0.3, ease: "back.out(3)", stagger: 0.025 }, 2.2);
+  // 실제 로고: 잔은 아래에서 차오르고, 손잡이는 뒤따라 채워진다
+  gsap.set("#mCupFill", { clipPath: "inset(100% 0 0 0)" });
+  tl.to("#mCupFill", { clipPath: "inset(0% 0 0 0)", duration: 0.55, ease: "power3.inOut" }, 2.55);
+  tl.fromTo("#mHandleFill", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out", immediateRender: true }, 2.8);
+  // 선화가 걷히면 실제 로고만 남는다(바꿔치기 전에 끝난다)
+  tl.to(["#gGuide", "#gDash", "#gPts", "#gCtr"], { opacity: 0, duration: 0.3, ease: "power1.in" }, 2.9);
+  tl.to("#gLine", { opacity: 0, duration: 0.25, ease: "power1.in" }, 3.0);
 
   // ── 6.5박 · 스냅숏의 워드마크로 바꿔치기(같은 자리 · 같은 크기) ──
   const SWAP = 6.5 * B;
