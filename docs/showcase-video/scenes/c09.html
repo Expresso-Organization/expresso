@@ -9,18 +9,18 @@
   .stage { background: #e6ebf3; }
   .thumb { position: absolute; left: 0; top: 0; width: 720px; aspect-ratio: 1440 / 900; border-radius: 12px; overflow: hidden; transform-origin: 0 0; z-index: 22; box-shadow: 0 30px 70px -24px rgba(22,34,58,.35); }
   .thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
-  .end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: none; }
+  .end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 2600; pointer-events: none; }
   .wm { font-family: var(--font-brand); font-weight: 500; font-size: 190px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; display: flex; align-items: baseline; }
   .wm em { font-style: normal; color: var(--crema); }
   .wm .ver { display: inline-flex; overflow: hidden; margin-left: .22em; padding-bottom: .06em; }
   .wm .ver span { display: inline-block; }
-  /* Expresso Agent 워드마크 — 최종 발표 자료(.vh-wm)와 같은 짝: Outfit, Expresso 500 · Agent 300, 어두운 바탕에서 흰 글자에 ss만 크레마 */
-  .agent { position: absolute; left: 0; right: 0; top: 640px; display: flex; justify-content: center; z-index: 41; pointer-events: none; }
-  .agent .vh-wm { font-family: var(--font-brand); font-weight: 500; font-size: 84px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; }
-  .agent .vh-wm em { font-style: normal; color: var(--crema); }
+  /* Expresso Agent 워드마크 — 최종 발표 자료(.vh-wm)와 같은 짝: Outfit, Expresso 500 · Agent 300, 밝은 바탕에서 남색 글자에 ss만 에스프레소 */
+  .agent { position: absolute; left: 0; right: 0; top: 640px; display: flex; justify-content: center; z-index: 2001; pointer-events: none; }
+  .agent .vh-wm { font-family: var(--font-brand); font-weight: 500; font-size: 84px; line-height: 1; letter-spacing: -.025em; color: var(--ink); white-space: nowrap; }
+  .agent .vh-wm em { font-style: normal; color: var(--espresso); }
   .agent .vh-wm .lt { font-weight: 300; }
   /* 오프닝(c01) 2쪽 정지 화면과 같은 바탕 */
-  .dusk { position: absolute; inset: 0; z-index: 30; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); pointer-events: none; }
+  .dusk { position: absolute; inset: 0; z-index: 2500; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); pointer-events: none; }
   .wm .zero { color: transparent; background: linear-gradient(135deg, #fff 0 62.5%, var(--crema) 62.5% 100%); -webkit-background-clip: text; background-clip: text; }
 </style>
 </head>
@@ -38,7 +38,7 @@
 <script src="film.js"></script>
 <script src="chat.js"></script>
 <script>
-const DURATION = 10.007;  // 79.993 → 90.0 (5마디)
+const DURATION = 16.0;    // 79.993 → 95.993 (8마디)
 const tl = gsap.timeline({ paused: true });
 const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
 const CARD = 'section[class*="DiagnosisCard-module"]';
@@ -87,9 +87,7 @@ const ready = (async () => {
   const bgEl = document.createElement("div");
   bgEl.style.cssText = "position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 70% 62% at 50% 46%, #ffffff 0%, #f7fafe 38%, #e6ebf3 78%, #d9dfe9 100%)";
   document.querySelector(".stage").appendChild(bgEl);
-  tl.set(bgEl, { autoAlpha: 1 }, 0);
-  tl.to(bgEl, { opacity: 0, duration: 0.4, ease: "power1.in" }, 2.6);
-  tl.set(bgEl, { autoAlpha: 0 }, 3.0);
+  tl.set(bgEl, { autoAlpha: 1 }, 0);   // 끝 화면 바탕이 덮을 때까지 그대로 둔다
   // [스냅숏, html, 폭(CSS px), 세계 좌표 X, Y, Z]
   const ITEMS = [
     ["goal-chat-tall", bubble(gm[0]), 520, 430, -250, 900],
@@ -145,55 +143,82 @@ const ready = (async () => {
     gsap.set(P.host, { autoAlpha: 1, opacity: 0 });
     objs.push({ P, X, Y, Z, cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
   }
-  // 카메라: 처음엔 천천히, 점점 빠르게 들어간다
+  // ── 한 대화: 카메라가 마지막에 내려앉을 실제 대화 한 쌍(요청 → Expresso AI의 답) ──
+  const PAIR_Z = 2600, LAND_D = 760;                                 // 이 깊이에 놓고, 이 거리까지 다가가 멈춘다
+  const pairHtml = [pm[0], (() => { const c = pm[1].cloneNode(true); c.querySelectorAll('[data-slot="aui_chain-of-thought"],[class*="__belowParts"],[data-slot="aui_assistant-message-footer"]').forEach((e) => e.replaceWith()); return c; })()];
+  const Pp = await Chat.thread("portfolio-chat-tall", pairHtml, { width: 640, height: 700, css: CARD });
+  const pcol = Pp.root.querySelector(".chat-col");
+  const pr = pcol.getBoundingClientRect();
+  gsap.set(Pp.host, { autoAlpha: 1, opacity: 0 });
+  const pair = { P: Pp, X: 0, Y: -20, Z: PAIR_Z, cx: pr.left + pr.width / 2, cy: pr.top + pr.height / 2, pair: true };
+  objs.push(pair);
+  // 다가가 멈췄을 때 답이 흘러나오게, 그 전엔 답의 글을 감춰 둔다(이름표만 보인다)
+  const pairMd = Pp.root.querySelector(".aui-md");
+  const pairWords = pairMd ? Chat.stream(tl, pairMd, 6.35, 1.3) : [];
+
+  // ── 카메라: 떠 있는 대화들 사이를 천천히 지나 한 대화 앞에 내려앉는다 ──
   const cam = { z: 0 };
+  const look = { f: 0 };          // 0: 떠다님, 1: 한 대화에 초점(주변은 흐리고 옅게)
+  const veil = { v: 0 };          // 문장이 떠오를 때 공간이 한 겹 물러난다
   const draw = () => {
     for (const o of objs) {
       const d = o.Z - cam.z;
       if (d < 120) { o.P.host.style.opacity = 0; continue; }
       const s = FOC / d;
       const sx = 960 + o.X * s, sy = 540 + o.Y * s;
-      // 멀면 안개처럼 옅고 살짝 흐리며(깊이), 카메라를 지나기 직전엔 사라진다
       const far = Math.min(1, Math.max(0, (5400 - d) / 1500));
       const near = Math.min(1, Math.max(0, (d - 180) / 320));
-      const blur = Math.max(0, (d - 2600) / 1100) * 1.6 + fade.b;
-      o.P.host.style.opacity = String(far * near * (1 - fade.o));
+      // 깊이 흐림 + 초점 흐림(한 대화를 볼 때 나머지는 거리만큼 흐려진다)
+      const depthBlur = Math.max(0, (d - 2600) / 1100) * 1.6;
+      const focusBlur = o.pair ? 0 : look.f * Math.min(7, Math.abs(d - LAND_D) / 220 + 2.4);
+      const blur = depthBlur * (1 - look.f) + focusBlur + veil.v * (o.pair ? 0 : 2.5);
+      let op = far * near;
+      // 한 대화보다 앞(카메라 쪽)에 있는 것은 초점을 맞출 때 비켜 사라진다
+      const front = d < LAND_D + 260 ? 1 : 0;
+      if (!o.pair) op *= 1 - look.f * (front ? 0.95 : 0.5) - veil.v * 0.25;
+      else op *= 1 - pairOut.o;
+      o.P.host.style.opacity = String(Math.max(0, op));
       o.P.host.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none";
-      o.P.host.style.transform = `translate(${sx - o.cx * s}px, ${sy - o.cy * s}px) scale(${s})`;
-      o.P.host.style.zIndex = String(10000 - Math.round(d));
+      const k = o.pair ? 1 + pairOut.o * 0.06 : 1;
+      o.P.host.style.transform = `translate(${sx - o.cx * s * k}px, ${sy - o.cy * s * k}px) scale(${s * k})`;
+      o.P.host.style.zIndex = String(100 + Math.round((6000 - d) / 10));
     }
   };
-  // 끝: 공간이 흐려지며 남색으로(흐림 · 옅어짐도 같은 그리기에서)
-  const fade = { b: 0, o: 0 };
-  tl.fromTo(cam, { z: 0 }, { z: 4300, duration: 3.0, ease: "power2.in", immediateRender: false, onUpdate: draw }, 0);
-  tl.fromTo(fade, { b: 0, o: 0 }, { b: 6, o: 1, duration: 0.4, ease: "power1.in", immediateRender: false, onUpdate: draw }, 2.6);
+  const pairOut = { o: 0 };
+  // 0 ~ 6.4 떠다니며 나아가다 한 대화 앞에서 천천히 멈춘다
+  tl.fromTo(cam, { z: 0 }, { z: PAIR_Z - LAND_D, duration: 6.4, ease: "sine.inOut", immediateRender: false, onUpdate: draw }, 0);
+  tl.fromTo(look, { f: 0 }, { f: 1, duration: 1.6, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 4.9);
+  // 답을 읽을 동안 아주 조금 더 다가간다
+  tl.to(cam, { z: PAIR_Z - LAND_D + 70, duration: 1.6, ease: "sine.inOut", onUpdate: draw }, 6.4);
+  // 8.0 · 한 대화가 물러나고, 공간 위로 문장이 떠오른다(공간은 계속 천천히 흐른다)
+  tl.fromTo(pairOut, { o: 0 }, { o: 1, duration: 0.6, ease: "power2.in", immediateRender: false, onUpdate: draw }, 7.95);
+  tl.fromTo(look, { f: 1 }, { f: 0.35, duration: 1.2, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 8.0);
+  tl.fromTo(veil, { v: 0 }, { v: 1, duration: 1.0, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 8.0);
+  tl.to(cam, { z: PAIR_Z - LAND_D + 380, duration: 5.0, ease: "none", onUpdate: draw }, 8.0);
   draw();
-  tl.set(objs.map((o) => o.P.host), { autoAlpha: 0 }, 3.0);
-  F.bg(tl, F.C.navy, 3.0);
 
-  // ── 3.0 ~ 5.6 · 문장 ──
-  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], 3.05, 2.0, { color: "#fff", em: F.C.crema, size: 92, y: -60 });
-  // 문장 아래: Expresso Agent 워드마크(최종 발표 자료의 것)
+  // ── 8.3 ~ 11.3 · 문장 · Expresso Agent(공간 위, 어두운 글씨) ──
+  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], 8.35, 2.85, { size: 92, y: -60, z: 2000 });
   const agent = document.createElement("div");
   agent.className = "agent";
   agent.innerHTML = `<span class="vh-wm">Expre<em>ss</em>o <span class="lt">Agent</span></span>`;
   document.querySelector(".stage").appendChild(agent);
   gsap.set(agent, { autoAlpha: 0 });
-  tl.set(agent, { autoAlpha: 1 }, 3.55);
-  tl.fromTo(agent, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", immediateRender: false }, 3.55);
-  tl.to(agent, { opacity: 0, y: -20, duration: 0.35, ease: "power3.in" }, 5.0);
-  tl.set(agent, { autoAlpha: 0 }, 5.4);
+  tl.set(agent, { autoAlpha: 1 }, 8.95);
+  tl.fromTo(agent, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", immediateRender: false }, 8.95);
+  tl.to(agent, { opacity: 0, y: -20, duration: 0.35, ease: "power3.in" }, 11.15);
+  tl.set(agent, { autoAlpha: 0 }, 11.55);
 
-  // ── 5.2 ~ · 끝 화면 바탕: 오프닝의 바탕이 남색 위로 번지듯 부드럽게 나타난다(잘라 덮지 않는다) ──
+  // ── 11.4 ~ · 끝 화면 바탕: 오프닝의 바탕이 공간 위로 번지듯 부드럽게 덮는다 ──
   const dusk = document.createElement("div");
   dusk.className = "dusk";
   document.querySelector(".stage").appendChild(dusk);
   gsap.set(dusk, { autoAlpha: 0 });
-  tl.fromTo(dusk, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.3, ease: "power2.inOut", immediateRender: false }, 5.2);
-  // 오프닝처럼 바탕이 아주 천천히 흐른다
-  tl.fromTo(dusk, { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: DURATION - 5.3, ease: "none", immediateRender: false }, 5.3);
+  tl.fromTo(dusk, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.4, ease: "power2.inOut", immediateRender: false }, 11.4);
+  tl.fromTo(dusk, { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: DURATION - 11.4, ease: "none", immediateRender: false }, 11.4);
+  tl.set([...objs.map((o) => o.P.host), bgEl], { autoAlpha: 0 }, 12.9);
 
-  // ── 5.8 ~ 10 · Expresso 2.0 ──
+  // ── 12.5 ~ 16 · Expresso 2.0(바탕이 거의 덮인 뒤) ──
   const end = document.createElement("div");
   end.className = "end";
   end.innerHTML = `<div class="wm"><span class="name">Expre<em>ss</em>o</span><span class="ver"><span class="d">2</span><span class="dot">.</span><span class="zero">0</span></span></div>`;
@@ -201,11 +226,11 @@ const ready = (async () => {
   const name = end.querySelector(".name");
   const ver = [...end.querySelectorAll(".ver span")];
   gsap.set(end, { autoAlpha: 0 });
-  tl.set(end, { autoAlpha: 1 }, 5.8);
-  tl.fromTo(name, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1.0, ease: "expo.out", immediateRender: false }, 5.8);
-  tl.fromTo(ver, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "expo.out", stagger: 0.08, immediateRender: false }, 6.35);
+  tl.set(end, { autoAlpha: 1 }, 12.5);
+  tl.fromTo(name, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1.0, ease: "expo.out", immediateRender: false }, 12.5);
+  tl.fromTo(ver, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "expo.out", stagger: 0.08, immediateRender: false }, 13.05);
   gsap.set(ver, { yPercent: 110 });
-  tl.fromTo(end.querySelector(".wm"), { scale: 0.985 }, { scale: 1.015, duration: 3.6, ease: "none", immediateRender: false }, 6.3);
+  tl.fromTo(end.querySelector(".wm"), { scale: 0.985 }, { scale: 1.015, duration: DURATION - 13.0, ease: "none", immediateRender: false }, 13.0);
 
   tl.set({}, {}, DURATION);
 })();

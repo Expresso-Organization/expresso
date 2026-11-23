@@ -106,9 +106,9 @@
       "id": "c09",
       "file": "scenes/c09.html",
       "start": 79.993,
-      "end": 90.0,
+      "end": 95.993,
       "beat": "outro",
-      "visual": "세 원 도식 → 워드마크",
+      "visual": "떠 있는 대화들 → 한 대화에 내려앉기 → 문장 · Expresso Agent → Expresso 2.0",
       "transition_out": "",
       "status": "draft"
     }
