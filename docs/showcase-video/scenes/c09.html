@@ -10,10 +10,12 @@
   .thumb { position: absolute; left: 0; top: 0; width: 720px; aspect-ratio: 1440 / 900; border-radius: 12px; overflow: hidden; transform-origin: 0 0; z-index: 22; box-shadow: 0 30px 70px -24px rgba(22,34,58,.35); }
   .thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
   .end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: none; }
-  .wm { font-family: var(--font-brand); font-weight: 500; font-size: 200px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; display: flex; align-items: baseline; }
+  .wm { font-family: var(--font-brand); font-weight: 500; font-size: 190px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; display: flex; align-items: baseline; }
   .wm em { font-style: normal; color: var(--crema); }
   .wm .ver { display: inline-flex; overflow: hidden; margin-left: .22em; padding-bottom: .06em; }
   .wm .ver span { display: inline-block; }
+  /* 오프닝(c01) 2쪽 정지 화면과 같은 바탕 */
+  .dusk { position: absolute; inset: 0; z-index: 30; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); pointer-events: none; }
   .wm .zero { color: transparent; background: linear-gradient(135deg, #fff 0 62.5%, var(--crema) 62.5% 100%); -webkit-background-clip: text; background-clip: text; }
 </style>
 </head>
@@ -114,6 +116,16 @@ const ready = (async () => {
 
   // ── 3.0 ~ 5.6 · 문장 ──
   F.statement(tl, ["목표부터 포트폴리오까지", "하나의 <em>대화</em>"], 3.05, 2.0, { color: "#fff", em: F.C.crema, size: 112 });
+
+  // ── 5.3 ~ · 끝 화면 바탕: 오프닝의 바탕이 걷혀 나간 방향 그대로 되돌아 덮는다 ──
+  const dusk = document.createElement("div");
+  dusk.className = "dusk";
+  document.querySelector(".stage").appendChild(dusk);
+  gsap.set(dusk, { autoAlpha: 0 });
+  tl.set(dusk, { autoAlpha: 1 }, 5.3);
+  tl.fromTo(dusk, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 1.1, ease: "power4.inOut", immediateRender: false }, 5.3);
+  // 오프닝처럼 바탕이 아주 천천히 흐른다
+  tl.fromTo(dusk, { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: DURATION - 5.3, ease: "none", immediateRender: false }, 5.3);
 
   // ── 5.8 ~ 10 · Expresso 2.0 ──
   const end = document.createElement("div");
