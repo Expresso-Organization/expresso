@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>c08 · 분석</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  html, body { background: #16223a; }
+  .stage { background: #16223a; }
+</style>
+</head>
+<body>
+<div class="stage"></div>
+
+<script src="../vendor/gsap/gsap.min.js"></script>
+<script src="../capture/snaps/analytics-insight.js"></script>
+<script src="snap.js"></script>
+<script src="film.js"></script>
+<script>
+const DURATION = 9.985;   // 70.008 → 79.993 (5마디)
+const tl = gsap.timeline({ paused: true });
+const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
+const prod = (h) => h.split("site.localhost:3311").join("expresso.ai.kr");
+const CARDCSS = `[class*="__widget"],[class*="__baristaCard"]{box-shadow:0 30px 80px -30px rgba(22,34,58,.28) !important;border:0 !important;background:#fff}`;
+
+const ready = (async () => {
+  await document.fonts.ready;
+  const doc = new DOMParser().parseFromString(prod(window.SNAPS["analytics-insight"].html), "text/html");
+  const widgets = [...doc.querySelectorAll(sel("page__widget"))];
+
+  // ── 0 ~ 1.9 · 문장 ──
+  F.statement(tl, ["누가 어디까지", "<em>읽었는지</em> 봅니다."], 0.05, 1.28, { color: "#fff", em: F.C.crema });
+
+  // ── 1.9 ~ 4.3 · 방문 · 체류 · 끝까지 읽은 비율 ──
+  F.bg(tl, F.C.mist, 1.9);
+  const tilesHtml = `<div style="display:flex;gap:16px">${widgets.slice(0, 3).map((w) => `<div style="width:274px;display:flex">${w.outerHTML}</div>`).join("")}</div>`;
+  const T = await F.part("analytics-insight", tilesHtml, { width: 920, height: 240, pad: 30, css: CARDCSS + `
+    [class*="__tileValue"]{font-size:34px !important;line-height:1.1 !important}
+    [class*="__widget"]{flex:1}
+    [class*="__tileValueRow"]{height:auto !important;margin:6px 0 4px}` });
+  const tiles = T.$$(sel("page__widget"));
+  const tPlace = F.centerOn(T, T.root, 960, 540, 2.05);
+  gsap.set(T.host, { autoAlpha: 1, x: tPlace.x, y: tPlace.y, scale: tPlace.scale, opacity: 0 });
+  tl.set(T.host, { opacity: 1 }, 1.9);
+  gsap.set(tiles, { opacity: 0 });
+  tl.fromTo(tiles, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.1, immediateRender: false }, 1.95);
+  // 수치는 0에서 실제 값으로
+  T.$$(sel("page__tileValue")).forEach((v, i) => {
+    const m = v.textContent.trim().match(/^(\d+)(.*)$/);
+    if (!m) return;
+    const n = Number(m[1]), rest = m[2];
+    const o = { v: 0 };
+    v.textContent = `0${rest}`;
+    tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { v.textContent = `${Math.round(o.v)}${rest}`; } }, 2.1 + i * 0.1);
+  });
+  F.move(tl, T, tPlace, F.centerOn(T, T.root, 960, 540, 2.12), 2.6, 1.6, "power1.inOut");
+  tl.to(T.host, { y: "-=70", opacity: 0, duration: 0.35, ease: "power3.in" }, 4.05);
+  tl.set(T.host, { autoAlpha: 0 }, 4.4);
+
+  // ── 4.3 ~ 5.9 · 섹션별 체류 ──
+  F.bg(tl, F.C.light, 4.3);
+  const D = await F.part("analytics-insight", `<div style="width:754px">${widgets[5].outerHTML}</div>`, { width: 840, height: 300, pad: 40, css: CARDCSS });
+  const dw = D.$(sel("page__widget"));
+  const dPlace = F.centerOn(D, dw, 960, 540, 2.15);
+  F.show(tl, D, 4.3, dPlace, { dy: 80, dur: 0.7 });
+  D.$$(sel("page__dwellRow")).forEach((row, i) => {
+    const fill = row.querySelector(sel("page__dwellTrack") + " > *");
+    gsap.set(row, { opacity: 0 });
+    tl.fromTo(row, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out", immediateRender: false }, 4.45 + i * 0.1);
+    if (fill) tl.fromTo(fill, { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.9, ease: "power3.out", immediateRender: false }, 4.5 + i * 0.1);
+  });
+  F.hide(tl, D, 5.7, { dy: -60, dur: 0.35 });
+
+  // ── 5.9 ~ 7.2 · 유입 경로 ──
+  const P = await F.part("analytics-insight", `<div style="width:370px">${widgets[6].outerHTML}</div>`, { width: 450, height: 300, pad: 40, css: CARDCSS });
+  const pw = P.$(sel("page__widget"));
+  const pPlace = F.centerOn(P, pw, 960, 540, 3.1);
+  F.show(tl, P, 5.95, pPlace, { dy: 80, dur: 0.7 });
+  const donut = P.$(sel("page__donutRow") + " > *");
+  if (donut) tl.fromTo(donut, { rotation: -120, scale: 0.6, opacity: 0, transformOrigin: "50% 50%" }, { rotation: 0, scale: 1, opacity: 1, duration: 1.0, ease: "expo.out", immediateRender: false }, 6.05);
+  const legend = P.$$(sel("page__donutLegend") + " > *");
+  gsap.set(legend, { opacity: 0 });
+  tl.fromTo(legend, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out", stagger: 0.05, immediateRender: false }, 6.2);
+  F.hide(tl, P, 7.05, { dy: -60, dur: 0.35 });
+
+  // ── 7.2 ~ 10 · AI 해설: 무엇을 고치면 좋은지 ──
+  F.bg(tl, F.C.mist, 7.2);
+  const bc = doc.querySelector(sel("page__baristaCard"));
+  const K = await F.part("analytics-insight", `<div style="width:370px">${bc.outerHTML}</div>`, { width: 450, height: 480, pad: 40, css: CARDCSS });
+  const kc = K.$(sel("page__baristaCard"));
+  const kPlace = F.centerOn(K, kc, 960, 540, 2.2);
+  F.show(tl, K, 7.2, kPlace, { dy: 100, dur: 0.8 });
+  const parts = [...kc.children];
+  gsap.set(parts, { opacity: 0 });
+  tl.fromTo(parts, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: "expo.out", stagger: 0.12, immediateRender: false }, 7.4);
+  F.move(tl, K, kPlace, F.centerOn(K, kc, 960, 540, 2.3), 8.2, DURATION - 8.2, "power1.inOut");
+
+  tl.set({}, {}, DURATION);
+})();
+
+window.__scene = { duration: DURATION, timeline: tl, ready };
+</script>
+</body>
+</html>

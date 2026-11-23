@@ -1,0 +1,62 @@
+/* 영상 공통 토큰. 값은 services/web/src/styles/tokens.css에서 가져온다. 새 색을 만들지 않는다. */
+@font-face { font-family: "Pretendard Variable"; src: url("../assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-display: block; }
+@font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Outfit"; src: url("../assets/fonts/outfit-latin-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
+
+:root {
+  --ink: #16223a;
+  --slate-700: #35455f;
+  --slate-500: #5a6b87;
+  --slate-400: #93a2ba;
+  --line: #e2e9f4;
+  --surface: #f7fafe;
+  --canvas: #e6ebf3;
+  --white: #ffffff;
+  --espresso: #9a4030;
+  --espresso-deep: #7e3225;
+  --crema: #e0b486;
+  --bean-50: #fbeee4;
+  --bean-ink: #5a3a28;
+
+  --bg: var(--white);
+  --fg: var(--ink);
+
+  --font-ui: "Pretendard Variable", -apple-system, sans-serif;
+  --font-brand: "Outfit", var(--font-ui);
+
+  --t-hero: 168px;
+  --t-h1: 112px;
+  --t-h2: 72px;
+  --t-body: 44px;
+  --t-label: 32px;
+
+  --safe-x: 160px;
+  --safe-y: 110px;
+  --radius-card: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+.stage { position: absolute; inset: 0; overflow: hidden; }
+
+/* 제품 화면을 담는 창. 브라우저 크롬 없이 둥근 모서리와 옅은 테두리만 둔다. */
+.window { position: absolute; left: 0; top: 0; transform-origin: 0 0; border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: 0 0 0 1px rgba(22,34,58,.08), 0 30px 80px -20px rgba(22,34,58,.25); }
+
+/* 모션 제목 — 왼쪽 위. 한국어는 Pretendard, 숫자는 Outfit(브랜드 서체). Mono는 쓰지 않는다. */
+.hl-veil { position: absolute; inset: 0; z-index: 30; pointer-events: none;
+  background: radial-gradient(ellipse 1500px 640px at 0% 0%, rgba(247,250,254,.97) 0%, rgba(247,250,254,.93) 42%, rgba(247,250,254,.55) 66%, rgba(247,250,254,0) 100%); }
+.hl { position: absolute; left: var(--safe-x); top: 104px; z-index: 31; pointer-events: none; }
+.hl-kick { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; }
+.hl-no { font-family: var(--font-brand); font-weight: 500; font-size: 30px; letter-spacing: -.01em; color: var(--espresso); }
+.hl-label { font-weight: 600; font-size: 30px; letter-spacing: -.02em; color: var(--espresso); }
+.hl-line { font-weight: 700; font-size: 84px; line-height: 1.16; letter-spacing: -.035em; color: var(--ink); white-space: nowrap; }
+.hl-line em { font-style: normal; color: var(--espresso); }
+.hl-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .06em; margin-bottom: -.06em; }
+.hl-w { display: inline-block; }
+
+/* 자막: 화면 아래가 아니라 지면 위의 큰 글 한 줄. 한국어는 Pretendard. */
+.caption { position: absolute; font-weight: 700; font-size: var(--t-h2); letter-spacing: -0.03em; line-height: 1.12; color: var(--ink); }
+.caption .mask { display: block; overflow: hidden; padding-bottom: .08em; }
+.caption .mask > span { display: inline-block; }
+.kicker { font-family: var(--font-brand); font-weight: 500; font-size: 28px; letter-spacing: .14em; text-transform: uppercase; color: var(--espresso); }

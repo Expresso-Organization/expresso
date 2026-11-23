@@ -1,0 +1,43 @@
+[
+ {
+  "file": "audio/music.mp3",
+  "title": "Inspiring Ambient Motivation",
+  "creator": "Soundrider/Dope",
+  "license": "by",
+  "license_version": "3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0/",
+  "page": "https://www.jamendo.com/track/1670558",
+  "attribution": "\"Inspiring Ambient Motivation\" by Soundrider/Dope is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+  "attribution_required": true
+ },
+ {
+  "file": "audio/sfx/click-soft.mp3",
+  "title": "Soft UI Button Click",
+  "creator": "Freesound",
+  "license": "cc0",
+  "license_version": "1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "page": "https://freesound.org/s/528561/",
+  "attribution_required": false
+ },
+ {
+  "file": "audio/sfx/click-ui.mp3",
+  "title": "UI Button Click",
+  "creator": "Freesound",
+  "license": "cc0",
+  "license_version": "1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "page": "https://freesound.org/s/467951/",
+  "attribution_required": false
+ },
+ {
+  "file": "audio/sfx/swipe.mp3",
+  "title": "Swipe Whoosh",
+  "creator": "Freesound",
+  "license": "cc0",
+  "license_version": "1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "page": "https://freesound.org/s/60007/",
+  "attribution_required": false
+ }
+]

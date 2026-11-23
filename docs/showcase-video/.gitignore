@@ -1,0 +1,15 @@
+# 세션 토큰 · 촬영 산출물 · 내려받은 사례 영상 · 렌더 중간물은 저장소에 두지 않는다
+capture/.session-*
+capture/snaps/
+reference/videos/
+reference/sheets/
+reference/frames/
+build/
+review/
+audio/candidates/
+vendor/
+node_modules/
+out/*.mp4
+scenes/s0*.html
+scenes/n03.html
+reference/showcase-references.html

@@ -1,0 +1,149 @@
+{
+  "title": "Expresso 시연 영상",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "shared": [
+    "scenes/theme.css",
+    "scenes/snap.js",
+    "scenes/camera.js",
+    "scenes/lib.js",
+    "scenes/film.js",
+    "assets",
+    "vendor"
+  ],
+  "music": {
+    "file": "audio/music.mp3",
+    "offset": 6.037,
+    "volume": 0.9,
+    "fade_in": 0.0,
+    "fade_out": 1.6,
+    "bpm": 117.45,
+    "note": "Soundrider/Dope · Inspiring Ambient Motivation · CC BY 3.0 · 마디 2.0초"
+  },
+  "scenes": [
+    {
+      "id": "c01",
+      "file": "scenes/c01.html",
+      "start": 0.0,
+      "end": 6.014,
+      "beat": "opening",
+      "visual": "2쪽 정지 화면 → 워드마크 → 입력창",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c02",
+      "file": "scenes/c02.html",
+      "start": 6.014,
+      "end": 15.999,
+      "beat": "goal",
+      "visual": "여러 목표가 쳐짐 → 문장 → 여러 사람의 말풍선 → 구직 목표 카드 저장",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c03",
+      "file": "scenes/c03.html",
+      "start": 15.999,
+      "end": 26.007,
+      "beat": "diagnosis",
+      "visual": "문장 → 채용 공고 38건 → 요건 막대 → 부족한 역량",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c04",
+      "file": "scenes/c04.html",
+      "start": 26.007,
+      "end": 34.017,
+      "beat": "recommend",
+      "visual": "문장 → 채용 공고 · 활동 → 하기로 한 일",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c05",
+      "file": "scenes/c05.html",
+      "start": 34.017,
+      "end": 44.002,
+      "beat": "record",
+      "visual": "문장 → 했어요 → 인터뷰 말풍선 → 저장된 기록",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c06",
+      "file": "scenes/c06.html",
+      "start": 44.002,
+      "end": 58.004,
+      "beat": "design",
+      "visual": "문장 → 스타일 · 레이아웃 · 그래픽 → 첫 화면 → 여러 사람의 포트폴리오",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c07",
+      "file": "scenes/c07.html",
+      "start": 58.004,
+      "end": 70.008,
+      "beat": "publish",
+      "visual": "문장 → 배포 → 주소 → 여러 사이트를 박자마다",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c08",
+      "file": "scenes/c08.html",
+      "start": 70.008,
+      "end": 79.993,
+      "beat": "analytics",
+      "visual": "문장 → 방문 · 완독 · 유입 · AI 해설",
+      "transition_out": "",
+      "status": "draft"
+    },
+    {
+      "id": "c09",
+      "file": "scenes/c09.html",
+      "start": 79.993,
+      "end": 90.0,
+      "beat": "outro",
+      "visual": "세 원 도식 → 워드마크",
+      "transition_out": "",
+      "status": "draft"
+    }
+  ],
+  "sfx": [
+    {
+      "file": "audio/sfx/click-soft.mp3",
+      "at": 14.494,
+      "volume": 0.45,
+      "note": "c02 저장"
+    },
+    {
+      "file": "audio/sfx/click-soft.mp3",
+      "at": 37.097,
+      "volume": 0.45,
+      "note": "c05 했어요"
+    },
+    {
+      "file": "audio/sfx/click-ui.mp3",
+      "at": 60.634,
+      "volume": 0.45,
+      "note": "c07 배포"
+    },
+    {
+      "file": "audio/sfx/click-ui.mp3",
+      "at": 63.704,
+      "volume": 0.4,
+      "note": "c07 열기"
+    },
+    {
+      "file": "audio/sfx/swipe.mp3",
+      "at": 63.834,
+      "volume": 0.35,
+      "dur": 0.45,
+      "note": "c07 사이트가 열림"
+    }
+  ]
+}

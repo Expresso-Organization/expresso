@@ -1,0 +1,53 @@
+# Expresso 시연 영상
+
+최종 발표 2쪽에 들어가는 90초 제품 소개 영상의 원본입니다. 결과물은 `out/expresso-showcase.mp4`(저장소에 넣지 않음)입니다.
+
+## 구성
+
+| 시각 | 장면 파일 | 여는 문장 | 화면 |
+| --- | --- | --- | --- |
+| 0:00 | `scenes/c01.html` | — | 2쪽 정지 화면 → 워드마크 → 입력창 |
+| 0:06 | `scenes/c02.html` | 하고 싶은 일을 말하면 됩니다. | 여러 직군의 목표 → 구직 목표 카드 저장 |
+| 0:16 | `scenes/c03.html` | 채용 공고가 요구하는 것과 내 기록을 맞춰 봅니다. | 채용 공고 38건 → 요건 → 부족한 역량 |
+| 0:26 | `scenes/c04.html` | 부족한 역량을 채울 기회를 찾아 줍니다. | 채용 공고 · 부트캠프 → 하기로 한 일 |
+| 0:34 | `scenes/c05.html` | 한 일을 말하면 커리어 기록이 됩니다. | 확인 카드 → 인터뷰 → 저장된 기록 |
+| 0:44 | `scenes/c06.html` | 쌓인 기록으로 포트폴리오를 디자인합니다. | 스타일 · 레이아웃 · 그래픽 → 첫 화면 → 여러 사람의 포트폴리오 |
+| 0:58 | `scenes/c07.html` | 주소 하나로 바로 공개합니다. | 배포 → 주소 → 공개 사이트 다섯 |
+| 1:10 | `scenes/c08.html` | 누가 어디까지 읽었는지 봅니다. | 방문 · 체류 · 유입 경로 · AI 해설 |
+| 1:20 | `scenes/c09.html` | 사용자 · 커리어 · 포트폴리오의 동시 성장 | 20쪽 세 원 도식 → 워드마크 |
+
+장면 경계는 음악의 마디(2초)에 맞췄습니다. 시각은 `beat-sheet.json`이 기준입니다.
+
+## 화면은 어디서 오는가
+
+모든 UI는 로컬 서버에서 제품을 실제로 돌려 뜬 스냅숏입니다. 그림으로 다시 그린 화면은 없습니다.
+
+- `capture/snap.mjs`가 페이지의 DOM과 CSS를 통째로 떠서 `capture/snaps/<이름>.js`로 저장합니다(저장소에 넣지 않음, 계정 정보가 들어 있음).
+- 장면은 `scenes/snap.js`의 `Snap.component`로 스냅숏에서 부품 하나(말풍선 · 카드 · 버튼)를 꺼내 투명 iframe에 그립니다. 같은 DOM과 CSS라 확대해도 글자가 선명합니다.
+- 공용 문법(문장 · 조각 · 바탕 · 커서)은 `scenes/film.js`에 있습니다. 색은 `services/web/src/styles/tokens.css` 값만 씁니다.
+
+촬영 환경(2026-11-23): 워크트리 `worktree/showcase-video`의 웹 3311 · API 4311(`AGENT_CHAT_ENABLED=1`, `AI_PROVIDER=claude-code`) · 워커, 로컬 Mongo `expresso_showcase`(시연용 복사본). 예시 계정은 문가령 · 한서윤 · 오태민 · 배준호 · 정우진 · 윤하린입니다.
+
+화면에서 글자만 바꾼 곳이 있습니다.
+
+- 공개 주소: 로컬 `*.site.localhost:3311`을 운영 형식 `*.expresso.ai.kr`로 보입니다.
+- 약속 날짜: 확인 질문을 띄우려고 오늘로 당겨 찍은 날짜를 실제 약속 날짜(12월 4일)로 보입니다.
+- 목표 말풍선 네 개(프론트엔드 · 서비스 기획 · ML · 플랫폼)는 직접 쓴 문장을 실제 말풍선 부품에 넣었습니다. 카드로 저장되는 목표는 실제 대화입니다.
+
+## 다시 만들기
+
+```bash
+SKILL=<motion-video-builder 스킬 폴더>
+python3 $SKILL/scripts/render.py init .                 # vendor/gsap 받기(처음 한 번)
+python3 $SKILL/scripts/render.py stills beat-sheet.json --scene c03 --count 8
+python3 $SKILL/scripts/render.py final beat-sheet.json --out out/expresso-showcase.mp4
+```
+
+`tools/stills.sh <장면> <시각들>`은 한 장면의 프레임 시트를 뽑습니다. `tools/refsheet.py`는 사례 영상(`reference/`)의 1.5초 간격 시트를 만듭니다.
+
+## 소리
+
+`audio/credits.json`과 `out/CREDITS.md`가 출처입니다.
+
+- 음악: 「Inspiring Ambient Motivation」 Soundrider/Dope, CC BY 3.0 — 크레딧 표기가 필요합니다. https://www.jamendo.com/track/1670558
+- 효과음: Freesound CC0 세 개(클릭 둘, 스와이프 하나).

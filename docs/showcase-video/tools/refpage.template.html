@@ -1,0 +1,79 @@
+<title>Expresso 쇼케이스 사례집</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Outfit:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 위에서 결론(공통 문법 · 내가 틀린 곳 · 옮길 방향), 아래에 영상별 프레임 띠 */
+:root {
+  --bg: #f6f4f1; --surface: #ffffff; --fg: #1d2433; --muted: #5d6677; --line: #e3dfd8; --accent: #9a4030; --accent-soft: #f3e3d9;
+  --f-text: "IBM Plex Sans KR", "Pretendard Variable", -apple-system, sans-serif;
+  --f-num: "Outfit", var(--f-text);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #15171c; --surface: #1d2028; --fg: #ece9e4; --muted: #a2a8b4; --line: #2e323c; --accent: #e0a48a; --accent-soft: #3a2a24; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #15171c; --surface: #1d2028; --fg: #ece9e4; --muted: #a2a8b4; --line: #2e323c; --accent: #e0a48a; --accent-soft: #3a2a24; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-text); font-size: 16px; line-height: 1.65; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 48px 96px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 24px; letter-spacing: -.01em; margin: 56px 0 16px; text-wrap: balance; }
+h3 { font-size: 18px; margin: 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+h3 a { color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
+h3 a:hover, h3 a:focus-visible { border-color: var(--accent); outline: none; }
+.lede { color: var(--muted); max-width: 65ch; margin: 0; }
+.grammar { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.grammar div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.grammar b { display: block; margin-bottom: 4px; }
+.grammar p { margin: 0; color: var(--muted); font-size: 15px; }
+.contrast { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.contrast div { border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.contrast .was { background: var(--surface); border: 1px solid var(--line); }
+.contrast .to { background: var(--accent-soft); }
+.contrast h4 { margin: 0 0 6px; font-size: 15px; }
+.contrast ul, .ref ul { margin: 0; padding-left: 18px; }
+.contrast li, .ref li { margin: 3px 0; }
+.ref { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 16px; }
+.ref .ch { margin: 0 0 2px; color: var(--muted); font-family: var(--f-num); font-size: 14px; letter-spacing: .02em; }
+.tag { font-size: 12px; font-weight: 500; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
+.frames { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0; padding-bottom: 4px; }
+.frames figure { margin: 0; flex: 0 0 auto; width: min(300px, 70vw); }
+.frames img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; display: block; background: var(--line); }
+.frames figcaption { font-family: var(--f-num); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ref ul { color: var(--fg); font-size: 15px; }
+.note { color: var(--muted); font-size: 14px; margin-top: 40px; }
+</style>
+
+<div class="wrap">
+  <h1>Expresso 쇼케이스 사례집</h1>
+  <p class="lede">Google · Microsoft · Apple · Notion · Framer · Linear · Arc · Claude의 공식 제품 소개 영상 10편을 내려받아 1.5초 간격 프레임으로 확인했습니다. 대표 장면과 함께, 이 영상들이 공통으로 쓰는 문법과 제가 만든 시안과의 차이를 정리했습니다.</p>
+
+  <h2>공통 문법</h2>
+  <div class="grammar">
+    <div><b>장면마다 주장 한 줄</b><p>짧은 문장 하나가 장면을 열고, 그 문장을 증명하는 화면 하나가 뒤따릅니다.</p></div>
+    <div><b>앱 창 대신 조각</b><p>입력창, 말풍선, 결과 카드, 버튼을 꺼내 화면 한가운데 크게 놓습니다. 창이 나오면 작게 두거나 기울여 배경으로 씁니다.</p></div>
+    <div><b>조작은 결과 직전 한 번</b><p>커서로 흐름을 따라가지 않습니다. 「Publish」「Ask Gemini」처럼 결정적인 한 번만 누르고, 나머지는 결과가 나타나는 장면입니다.</p></div>
+    <div><b>바탕이 장을 나눈다</b><p>단색 면(Notion), 빛이 드는 공간(Microsoft), 실제 사진(Claude), 어두운 공간(Linear)이 장마다 바뀝니다.</p></div>
+    <div><b>글이 움직임을 이끈다</b><p>타이핑하듯 써지는 문장, 한 단어만 바뀌는 문장, 문장 속에 박힌 UI 칩이 화면 전환을 대신합니다.</p></div>
+    <div><b>제품 데이터를 그림으로</b><p>Linear의 모이는 선, Apple의 개인 맥락 네트워크처럼 제품이 다루는 것을 추상 그래픽으로 보여 줍니다.</p></div>
+    <div><b>이야기 하나로 엮는다</b><p>Claude는 가족 여행, 회의 하나로 기능 여러 개를 꿰고, Arc는 「v1.0」 기록으로 감정을 쌓습니다.</p></div>
+    <div><b>짧고, 한 문장과 로고로 끝낸다</b><p>30초~90초 길이에 1~2초마다 화면이 바뀝니다. 끝은 문장 하나와 로고입니다.</p></div>
+  </div>
+
+  <h2>제 시안과 다른 점</h2>
+  <div class="contrast">
+    <div class="was"><h4>지금까지 만든 것</h4><ul>
+      <li>사이드바까지 달린 앱 창 전체를 확대·이동하며 보여 줬습니다.</li>
+      <li>커서가 입력창에 쓰고, 버튼을 누르고, 대화를 스크롤했습니다. 영상의 속도를 제품 조작 순서가 정했습니다.</li>
+      <li>보는 사람이 작은 대화 글씨를 읽어야 내용을 알 수 있었습니다.</li>
+      <li>글은 빼거나, 넣어도 화면 구석의 자막 띠였습니다.</li>
+    </ul></div>
+    <div class="to"><h4>사례가 하는 것</h4><ul>
+      <li>문가령이 「데이터 분석가가 되고 싶다」고 말하는 데서 공개된 포트폴리오까지를 이야기 하나로 잇습니다.</li>
+      <li>말풍선과 결과 카드(진단 막대, 추천, 저장된 기록, 디자인 선택지, 완성된 첫 화면)만 꺼내 바탕 위에 크게 놓습니다.</li>
+      <li>장마다 문장 한 줄로 열고, 조작은 「저장」「배포」처럼 결정적인 순간에만 둡니다.</li>
+      <li>장마다 디자인 시스템의 색으로 바탕을 바꾸고, 문장 하나와 워드마크로 끝냅니다.</li>
+    </ul></div>
+  </div>
+
+  <h2>영상별 장면</h2>
+  <!--CARDS-->
+
+  <p class="note">내려받은 영상과 1.5초 간격 프레임 시트는 저장소의 docs/showcase-video/reference/ 아래에 있습니다(커밋하지 않음). 영상 제목을 누르면 YouTube 원본이 열립니다.</p>
+</div>

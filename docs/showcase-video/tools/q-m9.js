@@ -1,0 +1,12 @@
+const vp = S.$('.aui-thread-root [class*="overflow-y-scroll"]');
+const list = vp.firstElementChild.firstElementChild;
+const ms = [...list.children];
+const last = ms[ms.length - 1];
+const target = ms.find((m) => m.textContent.includes("흩어진 쿼리") || m.textContent.includes("그리는 중")) || last;
+const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+const out = ["msgs " + ms.length + " target idx " + ms.indexOf(target)];
+const walk = (el, d) => { if (d > 8 || /^(svg|path|circle|line|rect|g)$/i.test(el.tagName)) return; out.push("  ".repeat(d) + el.tagName + "." + String(el.className).slice(0, 60) + " " + r(el) + " | " + (el.children.length ? "" : el.textContent.slice(0, 30))); [...el.children].forEach((c) => walk(c, d + 1)); };
+walk(target, 0);
+const gen = ms.find((m) => m.querySelector('[class*="BrewGenerationCard-module"]'));
+if (gen) walk(gen, 0);
+return out.slice(0, 90);

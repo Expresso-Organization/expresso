@@ -1,0 +1,10 @@
+import { open, BASE, untilIdle, brief } from "./lib.mjs";
+const { browser, page } = await open();
+await page.goto(BASE + "/home", { waitUntil: "networkidle" }); await page.waitForTimeout(2000);
+await page.getByRole("button", { name: "했어요", exact: true }).click();
+await page.waitForURL(/chat=/, { timeout: 30000 });
+const id = new URL(page.url()).searchParams.get("chat"); console.log("chat", id);
+await page.waitForTimeout(3000);
+const c = await untilIdle(page, id, 100000).catch(async () => (await import("./lib.mjs")).getConv(page, id));
+console.log(c.run?.status, "\n" + brief(c));
+await browser.close();

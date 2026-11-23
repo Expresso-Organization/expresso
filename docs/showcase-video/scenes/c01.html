@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>c01 · 정지 화면 → 워드마크 → 입력창</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  body { background: #fff; }
+  .window { box-shadow: none; border-radius: 0; }
+
+  /* 2쪽 정지 화면과 같은 배치 — .fd-poster: 가운데 세로 묶음, 워드마크 190px, 그 아래 44px 띄우고 캡션 한 줄 */
+  .poster { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; pointer-events: none; }
+  .poster .wm { font-family: var(--font-brand); font-weight: 500; font-size: 190px; line-height: 1; letter-spacing: -.025em; white-space: nowrap; }
+  .poster .cap { height: 44px; visibility: hidden; font-size: 32px; }
+
+  .dusk { position: absolute; inset: 0; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); }
+  .dusk .wm { color: #fff; } .dusk .wm em { font-style: normal; color: var(--crema); }
+  .light .wm { color: var(--ink); } .light .wm em { font-style: normal; color: var(--espresso-deep); }
+  .mark { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="window" id="win"></div>
+  <div class="poster light" id="lightLayer"><span class="wm" id="wmLight">Expre<em>ss</em>o</span><span class="cap">.</span></div>
+  <svg class="mark" id="mark" viewBox="0 0 108 108" fill="none">
+    <defs>
+      <clipPath id="mc"><circle cx="44" cy="54" r="36"/></clipPath>
+      <mask id="mm"><rect width="108" height="108" fill="#fff"/><circle cx="44" cy="54" r="46.5" fill="#000"/></mask>
+    </defs>
+    <circle id="mHandle" cx="78.2" cy="54" r="19.8" stroke="#e0b486" stroke-width="8.5" mask="url(#mm)"/>
+    <rect id="mFill" x="0" y="58.96" width="108" height="49.04" fill="#9a4030" clip-path="url(#mc)"/>
+    <circle id="mCup" cx="44" cy="54" r="36" stroke="#9a4030" stroke-width="10"/>
+  </svg>
+  <div class="dusk" id="dusk"><div class="poster"><span class="wm" id="wmDusk">Expre<em>ss</em>o</span><span class="cap">.</span></div></div>
+</div>
+
+<script src="../vendor/gsap/gsap.min.js"></script>
+<script src="../capture/snaps/home.js"></script>
+<script src="snap.js"></script>
+<script src="camera.js"></script>
+<script>
+const B = 0.5;              // 한 박(초). 120 BPM 기준 — 음악이 정해지면 바꾼다
+const DURATION = 6.014;     // 비트 시트 s01 (3마디)
+const tl = gsap.timeline({ paused: true });
+
+const ready = (async () => {
+  await document.fonts.ready;
+  const s = await Snap.mount("home", document.getElementById("win"));
+  const win = document.getElementById("win");
+  const brand = s.$('[class*="home-start-module"][class*="__brand"]');
+  const svg = brand.querySelector("svg");
+  const word = brand.querySelector("span");
+
+  // 스냅숏의 워드마크(38px)를 5배로 키우면 정지 화면의 190px과 같다.
+  const K = 190 / 38;
+  const b = Camera.center(brand);
+  const t = Camera.center(word);
+  const g = Camera.center(svg);
+  const wmEl = document.getElementById("wmLight");
+  const wmR = wmEl.getBoundingClientRect();
+  const posterY = wmR.top + wmR.height / 2;           // 정지 화면에서 워드마크 가운데
+  // 마크와 글자 묶음이 지면 가운데 오도록: 글자 가운데의 지면 x
+  const textX = 960 + K * (t.x - b.x);
+  const START = { scale: K, fx: t.x, fy: t.y, sx: textX, sy: posterY };
+  const cam = new Camera(win, START);
+
+  // 스냅숏 밖의 내 워드마크 두 벌(어두운 판 · 밝은 판)은 글자 가운데가 지면 960에서 textX로 옮겨 간다.
+  const shift = textX - 960;
+  // 세로: 내 글자 상자와 스냅숏 글자 상자의 가운데를 맞춘다(같은 글꼴이라 글리프가 겹친다).
+  const dy = posterY - (wmR.top + wmR.height / 2);
+  const wms = ["#wmLight", "#wmDusk"];
+  gsap.set(wms, { y: dy });
+
+  // 마크: 스냅숏 마크가 놓일 지면 좌표에 같은 크기로 둔다.
+  const mark = document.getElementById("mark");
+  const mx = textX + K * (g.left - t.x);
+  const my = posterY + K * (g.top - t.y);
+  gsap.set(mark, { x: mx, y: my, width: g.w * K, height: g.h * K });
+
+  // 스냅숏 안쪽은 처음에 모두 숨긴다. 워드마크 자리는 바꿔치기 순간에 켠다.
+  const sidebar = s.$("aside");
+  const header = s.$('[class*="AppShell-module"][class*="__header"]');
+  const hero = s.$('[class*="home-start-module"][class*="__hero"]');
+  const column = s.$('[class*="home-start-module"][class*="__column"]');
+  const below = [...column.children].filter((n) => n !== hero);
+  const heroRest = [...hero.children].filter((n) => n !== brand);
+  gsap.set([sidebar, header, ...heroRest, ...below, brand], { opacity: 0 });
+
+  // ── 0 ~ 2박 · 정지 화면 그대로, 바탕만 아주 천천히 ──
+  tl.fromTo("#dusk", { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: 4 * B, ease: "none" }, 0);
+
+  // ── 2 ~ 4박 · 어두운 판이 왼쪽으로 걷히고, 걷힌 자리의 글자가 남색이 된다 ──
+  const WIPE = 2 * B;
+  // 오른쪽 끝이 왼쪽으로 지나간다 — inset의 오른쪽 값을 키운다
+  tl.fromTo("#dusk", { clipPath: "inset(0 0% 0 0)" }, { clipPath: "inset(0 100% 0 0)", duration: 2.2 * B, ease: "power4.inOut" }, WIPE);
+
+  // ── 3 ~ 6박 · 글자가 오른쪽으로 비켜서며 마크가 그려진다 ──
+  tl.to(wms, { x: shift, duration: 2.4 * B, ease: "expo.inOut" }, 3 * B);
+  const cup = document.getElementById("mCup");
+  const len = 2 * Math.PI * 36;
+  gsap.set(cup, { strokeDasharray: len, strokeDashoffset: len, rotation: -90, svgOrigin: "44 54", opacity: 0 });
+  tl.set(cup, { opacity: 1 }, 3.6 * B);
+  gsap.set(["#mFill", "#mHandle"], { opacity: 0 });
+  tl.to(cup, { strokeDashoffset: 0, duration: 2 * B, ease: "power3.inOut" }, 3.6 * B);
+  tl.fromTo("#mFill", { opacity: 0 }, { opacity: 1, duration: 1.0 * B, ease: "power2.out" }, 5 * B);
+  tl.fromTo("#mHandle", { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 1.2 * B, ease: "expo.out" }, 5.2 * B);
+
+  // ── 6.5박 · 스냅숏의 워드마크로 바꿔치기(같은 자리 · 같은 크기) ──
+  const SWAP = 6.5 * B;
+  tl.set(brand, { opacity: 1 }, SWAP);
+  tl.set(["#lightLayer", "#mark"], { opacity: 0 }, SWAP);
+
+  // ── 6.5박 ~ · 앱 창은 열지 않는다. 워드마크 아래에 제품의 입력창 하나만 떠오른다 ──
+  const composerWrap = s.$('[class*="home-start-module"][class*="__composerWrap"]');
+  const hb = Camera.center(hero);
+  const cw = Camera.center(composerWrap);
+  gsap.set(composerWrap, { opacity: 0 });
+  tl.fromTo(composerWrap, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.9, ease: "expo.out", immediateRender: false }, SWAP + 1.0);
+  // 워드마크와 입력창이 한 묶음으로 보이게 물러난다
+  const HERO = { scale: 2.3, fx: hb.x, fy: (b.y + cw.y) / 2, sx: 960, sy: 540 };
+  cam.to(tl, HERO, SWAP, 1.5, "power3.inOut");
+  // 다음 장(목표)은 입력창에서 시작한다 — 입력창을 지면 가운데로, 워드마크는 위로 빠진다
+  const COMPOSER = { scale: 2.3, fx: cw.x, fy: cw.y, sx: 960, sy: 540 };
+  cam.to(tl, COMPOSER, 5.0, DURATION - 5.0, "power3.inOut");
+  tl.to(brand, { opacity: 0, y: -20, duration: 0.6, ease: "power2.in" }, 5.0);
+  window.__end = { composerScale: 2.3 };
+
+  tl.set({}, {}, DURATION);
+})();
+
+window.__scene = { duration: DURATION, timeline: tl, ready };
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>c07 · 공개</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  html, body { background: #9a4030; }
+  .stage { background: #9a4030; }
+  .site { position: absolute; inset: 0; overflow: hidden; z-index: 35; background: #fff; }
+  .site img { position: absolute; left: 0; top: 0; width: 1920px; height: auto; display: block; }
+</style>
+</head>
+<body>
+<div class="stage"></div>
+
+<script src="../vendor/gsap/gsap.min.js"></script>
+<script src="../capture/snaps/deploy-page.js"></script>
+<script src="../capture/snaps/deploy-done.js"></script>
+<script src="snap.js"></script>
+<script src="film.js"></script>
+<script>
+const DURATION = 12.004;  // 58.004 → 70.008 (6마디) — 음악이 가장 큰 구간
+const tl = gsap.timeline({ paused: true });
+// 로컬에서 찍은 공개 주소 글자를 운영 형식({slug}.expresso.ai.kr — services/web/src/lib/public-site.ts)으로 보인다
+const prod = (h) => h.split("site.localhost:3311").join("expresso.ai.kr");
+// 박자마다 끊어 보일 공개 사이트(직군이 다른 예시 계정의 실제 생성 · 배포 결과). 없는 것은 건너뛴다
+const SITES = ["public-full", "wall-platform-full", "wall-switch-full", "wall-frontend-full", "wall-newgrad-full"];
+const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+
+const ready = (async () => {
+  await document.fonts.ready;
+
+  // ── 0 ~ 1.9 · 문장 ──
+  F.statement(tl, ["주소 하나로", "바로 <em>공개</em>합니다."], 0.05, 1.28, { color: "#fff", em: F.C.crema });
+
+  // ── 1.95 ~ 3.0 · 배포 ──
+  F.bg(tl, F.C.mist, 1.95);
+  const dp = new DOMParser().parseFromString(prod(window.SNAPS["deploy-page"].html), "text/html");
+  const v1 = [...dp.querySelectorAll("button")].find((b) => b.textContent.trim() === "v1 배포");
+  const B = await F.part("deploy-page", `<div style="display:flex;justify-content:center">${v1.outerHTML}</div>`, { width: 260, height: 120, pad: 30 });
+  const btn = B.$("button");
+  const bPlace = F.centerOn(B, btn, 960, 540, 4.2);
+  F.show(tl, B, 1.95, bPlace, { dy: 60, ds: 0.9, dur: 0.6 });
+  const cur = F.cursor(2.2);
+  const pB = F.stagePoint(B, btn, bPlace);
+  cur.path(tl, { x: pB.x + 300, y: pB.y + 220 }, { x: pB.x + 20, y: pB.y + 10 }, 2.1, 0.5);
+  cur.click(tl, 2.65, btn);
+  cur.out(tl, 2.85);
+  tl.to(B.host, { scale: bPlace.scale * 1.25, opacity: 0, duration: 0.35, ease: "power3.in", transformOrigin: "50% 50%" }, 2.85);
+  tl.set(B.host, { autoAlpha: 0 }, 3.2);
+
+  // ── 3.0 ~ 4.7 · 주소: 누구든 자기 이름의 주소를 갖는다 ──
+  F.bg(tl, F.C.light, 3.0);
+  const input = dp.querySelectorAll("input")[[...dp.querySelectorAll("input")].findIndex((i) => i.getAttribute("value") === "moon-garyeong")];
+  let row = input.parentElement;
+  while (row && !row.textContent.includes("expresso.ai.kr")) row = row.parentElement;
+  const A = await F.part("deploy-page", row.outerHTML, { width: 560, height: 140, pad: 30 });
+  const ai = A.$("input");
+  // 입력 칸과 뒤 주소 글자를 한 묶음으로 보고 그 가운데를 지면 가운데에
+  const grp = ai.parentElement.getBoundingClientRect().width > 300 ? ai.parentElement : ai.parentElement.parentElement;
+  const aPlace = F.centerOn(A, grp, 960, 540, 3.3);
+  F.show(tl, A, 3.0, aPlace, { dy: 50, dur: 0.6 });
+  F.typeSeq(tl, ai, [
+    { text: "han-seoyoon", at: 3.15, dur: 0.4 },
+    { text: "oh-taemin", at: 3.75, dur: 0.35, back: 0.15 },
+    { text: "moon-garyeong", at: 4.3, dur: 0.4, back: 0.15 },
+  ]);
+
+  // ── 4.7 ~ 6.0 · 공개 중 — 열기 ──
+  const dd = new DOMParser().parseFromString(prod(window.SNAPS["deploy-done"].html), "text/html");
+  const openBtn = [...dd.querySelectorAll("button, a")].find((b) => b.textContent.trim() === "열기");
+  let card = openBtn.parentElement;
+  while (card && !card.textContent.includes("공개 중")) card = card.parentElement;
+  const S = await F.part("deploy-done", card.outerHTML, { width: 980, height: 200, pad: 30 });
+  const so = [...S.$$("button, a")].find((b) => b.textContent.trim() === "열기");
+  const sc = S.root.firstElementChild;
+  sc.style.background = "#fff";
+  sc.style.boxShadow = "0 30px 80px -30px rgba(22,34,58,.28)";
+  const sPlace = F.centerOn(S, S.root, 960, 540, 1.95);
+  tl.to(A.host, { y: "-=70", opacity: 0, duration: 0.35, ease: "power3.in" }, 4.75);
+  tl.set(A.host, { autoAlpha: 0 }, 5.1);
+  F.bg(tl, F.C.mist, 4.95);
+  F.show(tl, S, 4.95, sPlace, { dy: 80, dur: 0.6 });
+  const pO = F.stagePoint(S, so, sPlace);
+  const cur2 = F.cursor(2.0);
+  cur2.path(tl, { x: pO.x + 220, y: pO.y + 180 }, { x: pO.x + 8, y: pO.y + 6 }, 5.2, 0.45);
+  cur2.click(tl, 5.72, so);
+  cur2.out(tl, 5.9);
+
+  // ── 6.0 ~ 12 · 공개된 사이트 — 박자마다 다른 사람의 사이트로 끊는다 ──
+  const imgs = (await Promise.all(SITES.map((n) => loadImg(`../capture/snaps/${n}.png`)))).filter(Boolean);
+  const cuts = [6.0, 8.0, 9.0, 10.0, 11.0, 12.004];
+  const stage = document.querySelector(".stage");
+  for (let i = 0; i < cuts.length - 1 && i < imgs.length; i++) {
+    const box = document.createElement("div");
+    box.className = "site";
+    box.innerHTML = `<img src="${imgs[i].src}" alt="">`;
+    stage.appendChild(box);
+    const im = box.querySelector("img");
+    await im.decode().catch(() => null);
+    const h = 1920 * (imgs[i].naturalHeight / imgs[i].naturalWidth);
+    const a = cuts[i], b = cuts[i + 1];
+    gsap.set(box, { autoAlpha: 0 });
+    tl.set(box, { autoAlpha: 1 }, a);
+    if (i > 0) tl.set(stage.querySelectorAll(".site")[i - 1], { autoAlpha: 0 }, a);
+    // 첫 컷은 「열기」 자리에서 원으로 퍼진다
+    if (i === 0) tl.fromTo(box, { clipPath: `circle(0px at ${pO.x}px ${pO.y}px)` }, { clipPath: `circle(2300px at ${pO.x}px ${pO.y}px)`, duration: 0.8, ease: "power3.inOut", immediateRender: false }, a - 0.05);
+    // 컷 안에서는 첫 화면에서 시작해 아래로 흐른다(긴 컷일수록 더 멀리)
+    const travel = Math.min(h - 1080, (b - a) * 520);
+    tl.fromTo(im, { y: 0, scale: 1.04, transformOrigin: "50% 0%" }, { y: -travel, scale: 1.0, duration: b - a, ease: i === 0 ? "power2.inOut" : "power1.in", immediateRender: false }, a);
+  }
+
+  tl.set({}, {}, DURATION);
+})();
+
+window.__scene = { duration: DURATION, timeline: tl, ready };
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../scenes/theme.css"></head><body>
+<div id="win" style="position:absolute;left:0;top:0"></div>
+<script src="../vendor/gsap/gsap.min.js"></script><script>
+const q=new URLSearchParams(location.search);const name=q.get("name");const h=q.get("h");
+const sc=document.createElement("script");sc.src=`../capture/snaps/${name}.js`;document.head.appendChild(sc);
+sc.onload=()=>{const s2=document.createElement("script");s2.src="../scenes/snap.js";document.head.appendChild(s2);
+s2.onload=async()=>{const s3=document.createElement("script");s3.src="../scenes/lib.js";document.head.appendChild(s3);await new Promise(r=>s3.onload=r);window.S=await Snap.mount(name,document.getElementById("win"),h?{height:+h}:{});window.READY=true;};};
+</script></body></html>

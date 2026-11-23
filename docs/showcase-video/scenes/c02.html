@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>c02 · 목표</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  html, body { background: #fff; }
+  .stage { background: #fff; }
+</style>
+</head>
+<body>
+<div class="stage"></div>
+
+<script src="../vendor/gsap/gsap.min.js"></script>
+<script src="../capture/snaps/home.js"></script>
+<script src="../capture/snaps/goal-chat-tall.js"></script>
+<script src="../capture/snaps/goal-card-pending.js"></script>
+<script src="snap.js"></script>
+<script src="film.js"></script>
+<script>
+const DURATION = 9.985;   // 6.014 → 15.999 (5마디)
+const tl = gsap.timeline({ paused: true });
+const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
+
+// 여러 사람의 구직 목표. 마지막 것이 실제로 대화한 목표다(카드 · 진단과 이어진다).
+const GOALS = [
+  "프론트엔드 개발자로 첫 직장을 구하고 있어요.",
+  "마케터에서 서비스 기획자로 옮기고 싶어요.",
+  "ML 엔지니어로 연구실 밖 경험을 쌓고 싶어요.",
+  "플랫폼 엔지니어로 다음 회사를 찾고 있어요.",
+];
+const MINE = "내년 상반기에 이커머스나 플랫폼 회사 데이터 분석가로 가고 싶어요.";
+
+const ready = (async () => {
+  await document.fonts.ready;
+
+  // ── 조각: 홈 입력창 ──
+  const composerHtml = Snap.partHtml("home", sel("home-start__composerWrap"));
+  const C = await F.part("home", composerHtml, { width: 760, height: 200, pad: 40 });
+  C.$(sel("home-start__composerWrap")).style.width = "680px";   // 홈에서의 폭(c01 끝과 같은 크기)
+  const input = C.$(sel("home-start__input"));
+  const send = C.$(sel("home-start__send"));
+  const cPlace = F.centerOn(C, C.$(sel("home-start__composerWrap")), 960, 540, 2.3);
+  gsap.set(C.host, { autoAlpha: 1, x: cPlace.x, y: cPlace.y, scale: cPlace.scale });
+
+  // 0 ~ 3.0 · 서로 다른 목표가 쳐졌다 지워지고, 마지막 목표가 남는다
+  F.typeSeq(tl, input, [
+    { text: GOALS[0], at: 0.1, dur: 0.75 },
+    { text: GOALS[1], at: 1.2, dur: 0.7, back: 0.22 },
+    { text: MINE, at: 2.15, dur: 0.85, back: 0.22 },
+  ]);
+  const push = F.centerOn(C, C.$(sel("home-start__composerWrap")), 960, 540, 2.45);
+  F.move(tl, C, cPlace, push, 0.0, 3.1, "power1.inOut");
+  tl.to(send, { backgroundColor: F.C.espresso, duration: 0.25 }, 2.9);
+  tl.to(send.querySelectorAll("i, svg"), { color: "#fff", duration: 0.25 }, 2.9);
+  tl.to(send, { scale: 0.86, duration: 0.08 }, 3.05).to(send, { scale: 1, duration: 0.3, ease: "back.out(2)" }, 3.13);
+  tl.to(C.host, { y: "-=60", opacity: 0, duration: 0.35, ease: "power3.in" }, 3.2);
+  tl.set(C.host, { autoAlpha: 0 }, 3.55);
+
+  // ── 3.5 ~ 5.2 · 문장 ──
+  F.bg(tl, F.C.navy, 3.5);
+  F.statement(tl, ["하고 싶은 일을", "<em>말하면</em> 됩니다."], 3.45, 1.2, { color: "#fff", em: F.C.crema });
+
+  // ── 5.0 ~ 6.9 · 여러 사람의 목표 말풍선 ──
+  F.bg(tl, F.C.light, 5.2);
+  const bubbleTpl = Snap.partHtml("goal-chat-tall", ".aui-user-message-content");
+  const all = [...GOALS, MINE];
+  // 자리: 지면 좌표 가운데와 배율. 큰 것이 앞, 작은 것이 뒤
+  const spots = [
+    { cx: 620, cy: 210, s: 2.3, o: 0.5 },
+    { cx: 1330, cy: 330, s: 2.6, o: 0.72 },
+    { cx: 560, cy: 850, s: 2.5, o: 0.66 },
+    { cx: 1420, cy: 900, s: 2.2, o: 0.45 },
+    { cx: 960, cy: 560, s: 3.2, o: 1 },
+  ];
+  const bubbles = [];
+  for (let i = 0; i < all.length; i++) {
+    const B = await F.part("goal-chat-tall", `<div style="display:flex;justify-content:center">${bubbleTpl}</div>`, { width: 760, height: 120, pad: 30, z: 20 + Math.round(spots[i].s * 10) });
+    const el = B.$(".aui-user-message-content");
+    el.style.whiteSpace = "nowrap";
+    (el.querySelector("p") || el).textContent = all[i];
+    const place = F.centerOn(B, el, spots[i].cx, spots[i].cy, spots[i].s);
+    bubbles.push({ B, el, place });
+    const at = 5.22 + [0.1, 0.0, 0.2, 0.3, 0.15][i];
+    gsap.set(B.host, { x: place.x, y: place.y, scale: place.scale });
+    tl.set(B.host, { autoAlpha: 1 }, at);
+    tl.fromTo(B.host, { y: place.y + 90, opacity: 0 }, { y: place.y, opacity: spots[i].o, duration: 0.9, ease: "expo.out", immediateRender: false }, at);
+    // 머무는 동안 위로 천천히 흐른다(앞에 있을수록 빠르게)
+    tl.to(B.host, { y: place.y - 24 * spots[i].s, duration: 1.8, ease: "none" }, at + 0.5);
+  }
+  // 6.3 · 다른 말풍선은 흩어지고 실제 목표만 남는다
+  bubbles.slice(0, 4).forEach(({ B }, i) => tl.to(B.host, { opacity: 0, duration: 0.4, ease: "power2.in" }, 6.35 + i * 0.03));
+  const mine = bubbles[4];
+  tl.to(mine.B.host, { y: "-=140", opacity: 0, duration: 0.45, ease: "power3.in" }, 6.75);
+
+  // ── 6.9 ~ 10 · 구직 목표 카드 — 저장 ──
+  F.bg(tl, F.C.mist, 6.95);
+  const cardHtml = Snap.partHtml("goal-card-pending", sel("RecordDraftCard__card"));
+  const doneHtml = Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__done"));
+  const K = await F.part("goal-card-pending", cardHtml, { width: 720, height: 520, pad: 40, z: 30 });
+  const card = K.$(sel("RecordDraftCard__card"));
+  card.style.boxShadow = "0 30px 80px -30px rgba(22,34,58,.28)";
+  const actions = K.$(sel("RecordDraftCard__actions"));
+  actions.insertAdjacentHTML("afterend", doneHtml);
+  const done = actions.nextElementSibling;
+  gsap.set(done, { display: "none" });
+  const save = [...actions.querySelectorAll("button")].find((b) => b.textContent.trim() === "저장");
+  const kPlace = F.centerOn(K, card, 960, 560, 2.5);
+  F.show(tl, K, 6.95, kPlace, { dy: 120, dur: 1.0 });
+  const rows = [...card.querySelectorAll(sel("RecordDraftCard__change"))];
+  tl.fromTo(rows, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.12, immediateRender: false }, 7.25);
+  tl.fromTo(actions, { opacity: 0 }, { opacity: 1, duration: 0.4, immediateRender: false }, 7.7);
+  gsap.set([...rows, actions], { opacity: 0 });
+  // 천천히 다가간다
+  const kNear = F.centerOn(K, card, 960, 560, 2.62);
+  F.move(tl, K, kPlace, kNear, 8.9, DURATION - 8.9, "power1.inOut");
+
+  // 결정적인 한 번: 저장
+  const cur = F.cursor(1.7);
+  const pSave = F.stagePoint(K, save, kPlace);
+  cur.path(tl, { x: pSave.x + 220, y: pSave.y + 170 }, { x: pSave.x + 6, y: pSave.y + 6 }, 7.85, 0.6);
+  cur.click(tl, 8.5, save);
+  tl.set(actions, { display: "none" }, 8.62);
+  tl.set(done, { display: "" }, 8.62);
+  tl.fromTo(done, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out", immediateRender: false }, 8.62);
+  cur.out(tl, 8.9);
+
+  tl.set({}, {}, DURATION);
+})();
+
+window.__scene = { duration: DURATION, timeline: tl, ready };
+</script>
+</body>
+</html>
