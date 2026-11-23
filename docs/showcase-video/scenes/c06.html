@@ -9,8 +9,12 @@
   .stage { background: #9a4030; }
   .shot { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; z-index: 25; }
   .shot img { width: 100%; height: 100%; display: block; object-fit: cover; }
-  .full { position: absolute; inset: 0; overflow: hidden; z-index: 35; background: #fff; }
-  .full img { width: 100%; height: 100%; display: block; object-fit: cover; transform-origin: 50% 50%; }
+  /* 워터폴 그리드: 지면 전체를 덮는 세계(world) 안에 열 다섯 */
+  .world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; z-index: 35; }
+  .wbg { position: absolute; inset: 0; background: #e6ebf3; z-index: 34; }
+  .col { position: absolute; top: 0; }
+  .tile { position: absolute; left: 0; overflow: hidden; border-radius: 10px; background: #fff; box-shadow: 0 18px 40px -22px rgba(22,34,58,.35); }
+  .tile img { width: 100%; height: 100%; display: block; object-fit: cover; }
 </style>
 </head>
 <body>
@@ -102,27 +106,94 @@ const ready = (async () => {
   const FULL = 8.95;
   tl.to(shot, { x: 0, y: 0, width: 1920, height: 1080, borderRadius: 0, duration: 0.9, ease: "expo.inOut" }, FULL);
   tl.to(T.host, { opacity: 0, duration: 0.3 }, FULL + 0.2);
-  tl.fromTo(shot.querySelector("img"), { scale: 1 }, { scale: 1.03, duration: 1.0, ease: "none", immediateRender: false }, FULL + 0.9);
 
-  // ── 10 ~ 14 · 사람마다 다른 지면 — 박자(1초)마다 끊는다 ──
-  const imgs = (await Promise.all(OTHERS.map((n) => loadImg(`../capture/snaps/${n}.png`)))).filter(Boolean);
-  const cuts = [10.0, 11.0, 12.0, 13.0, DURATION];
+  // ── 10 ~ 14 · 줌아웃: 그 첫 화면이 여러 사람 · 여러 디자인의 워터폴 그리드 한 칸이 된다 ──
   const stage = document.querySelector(".stage");
-  let prev = shot;
-  for (let i = 0; i < imgs.length; i++) {
-    const box = document.createElement("div");
-    box.className = "full";
-    box.innerHTML = `<img src="${imgs[i].src}" alt="">`;
-    stage.appendChild(box);
-    await box.querySelector("img").decode().catch(() => null);
-    gsap.set(box, { autoAlpha: 0 });
-    const a = cuts[i], b = cuts[i + 1];
-    tl.set(box, { autoAlpha: 1 }, a);
-    tl.set(prev, { autoAlpha: 0 }, a);
-    // 컷마다 아주 천천히 밀어 들어간다
-    tl.fromTo(box.querySelector("img"), { scale: 1.0 }, { scale: 1.035, duration: b - a, ease: "none", immediateRender: false }, a);
-    prev = box;
+  const COLS = 5, GAP = 20, CW = (1920 - GAP * (COLS + 1)) / COLS;   // 열 폭 364
+  const TH = CW * 9 / 16;                                            // 가운데 칸은 지면과 같은 16:9
+  const R = (n) => `../capture/snaps/tiles/${n}.jpg`;
+  const HERO = (n) => `../capture/snaps/${n}.png`;
+  // [그림, 높이/폭]
+  const T_ = (n, r) => [R(n), r];
+  const POOL = [
+    T_("look2-marketer-1", .5903), T_("look-tech-2", .4861), T_("look2-designer-1", .6042), T_("look2-planner-2", .5347),
+    T_("look2-developer-2", .5417), T_("look2-marketer-2", .3056), T_("look2-designer-3", .3542), T_("look-tech-1", .2847),
+    T_("look2-planner-1", .6528), T_("look2-developer-1", .9444), T_("look2-marketer-3", .625), T_("look2-designer-4", .4931),
+    T_("look-tech-0", .5625), T_("look2-planner-4", .4306), T_("look2-developer-3", .4306), T_("look2-marketer-5", .3819),
+    T_("look2-designer-2", .4306), T_("look2-planner-3", .5347), T_("look-tech-3", .5694), T_("look2-developer-4", .3472),
+    T_("look2-marketer-4", .2917), T_("look2-designer-5", .5208),
+    T_("look2-marketer-6", .4514), T_("look2-developer-5", .3125), T_("look2-designer-6", .3819), T_("look2-planner-5", .3472),
+    T_("look2-marketer-7", .4861), T_("look2-developer-6", .3472), T_("look2-designer-7", .4861), T_("look2-planner-6", .4167),
+    T_("look2-marketer-8", .4167), T_("look2-developer-7", .4861),
+    T_("look2-designer-8", .4861), T_("look2-planner-7", .3472), T_("look2-developer-8", .4167),
+  ];
+  // 다른 사람의 첫 화면 넷은 가운데 칸 바로 옆에 둔다
+  const heroes = OTHERS.map((n) => [HERO(n), 0.625]);
+  const world = document.createElement("div"); world.className = "world";
+  const wbg = document.createElement("div"); wbg.className = "wbg";
+  stage.appendChild(wbg); stage.appendChild(world);
+  const cols = [];
+  // 같은 타일이 두 번 쓰이면 가장 덜 쓰였고 이웃 열에 없는 것부터 고른다
+  const used = POOL.map(() => ({ n: 0, cols: [] }));
+  let k = 0;
+  const next = (c) => {
+    let best = -1, bestScore = Infinity;
+    for (let j = 0; j < POOL.length; j++) {
+      const i = (k + j) % POOL.length;
+      const near = used[i].cols.some((cc) => Math.abs(cc - c) <= 1);
+      const score = used[i].n * 10 + (near ? 5 : 0);
+      if (score < bestScore) { best = i; bestScore = score; }
+    }
+    k = best + 1;
+    used[best].n++; used[best].cols.push(c);
+    return POOL[best];
+  };
+  const place = (col, x, src, ratio, y) => {
+    const h = CW * ratio;
+    const t = document.createElement("div"); t.className = "tile";
+    t.style.cssText += `top:${y}px;width:${CW}px;height:${h}px`;
+    t.innerHTML = `<img src="${src}" alt="">`;
+    col.appendChild(t);
+    return h;
+  };
+  const TOP = -170, BOT = 1255;
+  for (let c = 0; c < COLS; c++) {
+    const col = document.createElement("div"); col.className = "col";
+    const x = GAP + c * (CW + GAP);
+    col.style.left = `${x}px`; col.style.width = `${CW}px`;
+    world.appendChild(col); cols.push(col);
+    // 열마다 기준 칸: 가운데 열은 데이터 분석가 첫 화면, 양옆 열은 다른 사람의 첫 화면
+    let anchor, ay;
+    if (c === 2) { anchor = [HERO(FIRST), 9 / 16]; ay = 540 - TH / 2; }
+    else { anchor = heroes[[0, 1, null, 2, 3][c]]; ay = 540 - CW * 0.625 / 2 + [-150, 130, 0, -110, 170][c]; }
+    const ah = place(col, x, anchor[0], anchor[1], ay);
+    if (c === 2) col.lastChild.dataset.center = "1";
+    // 아래로 채우고, 위로 채운다
+    let y = ay + ah + GAP;
+    while (y < BOT) { const [src, r] = next(c); y += place(col, x, src, r, y) + GAP; }
+    y = ay - GAP;
+    while (y > TOP) { const [src, r] = next(c); const h = CW * r; place(col, x, src, r, y - h); y -= h + GAP; }
   }
+  await Promise.all([...world.querySelectorAll("img")].map((im) => im.decode().catch(() => null)));
+
+  // 카메라: 가운데 칸이 지면을 꽉 채운 배율에서 1까지 물러난다
+  const center = world.querySelector('[data-center="1"]');
+  const cx = GAP + 2 * (CW + GAP) + CW / 2, cy = 540;
+  const S0 = 1920 / CW;
+  const cam = (S) => ({ x: 960 - cx * S, y: 540 - cy * S, scale: S });
+  gsap.set(center, { borderRadius: 0 });
+  gsap.set([world, wbg], { autoAlpha: 0 });
+  const Z = 10.0;
+  tl.set([world, wbg], { autoAlpha: 1 }, Z);
+  tl.set(shot, { autoAlpha: 0 }, Z);
+  tl.fromTo(world, cam(S0), { ...cam(1.0), duration: 1.5, ease: "expo.inOut", immediateRender: false }, Z);
+  tl.fromTo(center, { borderRadius: 0 }, { borderRadius: 10, duration: 0.6, ease: "power2.out", immediateRender: false }, Z + 0.5);
+  // 물러나는 동안부터 열이 번갈아 위아래로 흐른다
+  cols.forEach((col, c) => {
+    const d = (c % 2 === 0 ? -1 : 1) * (c === 2 ? 70 : 150);
+    tl.fromTo(col, { y: 0 }, { y: d, duration: DURATION - Z, ease: "power1.inOut", immediateRender: false }, Z);
+  });
+  tl.to(world, { ...cam(0.96), duration: DURATION - Z - 1.5, ease: "none" }, Z + 1.5);
 
   tl.set({}, {}, DURATION);
 })();
