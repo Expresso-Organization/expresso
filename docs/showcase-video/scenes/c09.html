@@ -34,6 +34,7 @@
 <script src="../capture/snaps/analytics-insight.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
+<script src="chat.js"></script>
 <script>
 const DURATION = 10.007;  // 79.993 → 90.0 (5마디)
 const tl = gsap.timeline({ paused: true });
@@ -48,75 +49,34 @@ const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onloa
 
 const ready = (async () => {
   await document.fonts.ready;
-  const parts = [];
-
-  // ── 부품: 앞 장들에서 쓴 실제 화면 조각 여섯 ──
-  const goal = await F.part("goal-chat-tall", Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__card")), { width: 720, height: 420, pad: 40, css: WHITE });
-  parts.push({ P: goal, el: goal.$(sel("RecordDraftCard__card")), cx: 400, cy: 270, s: 1.0, r: -3 });
-
-  const after = new DOMParser().parseFromString(Snap.partHtml("commitment-tall", CARD, 1), "text/html");
-  const card = after.querySelector(CARD);
-  const ul = card.querySelector("ul");
-  ul.replaceChildren(...[...ul.children].filter((li) => ["AWS", "LLM", "Kafka"].includes(reqName(li))));
-  [...card.children].forEach((c) => { if (c !== ul) c.remove(); });
-  const gap = await F.part("commitment-tall", card.outerHTML, { width: 640, height: 300, pad: 30, css: `
-    section{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important}
-    ul{border:0 !important;display:flex;flex-direction:column;gap:10px}
-    li{background:#fff;border-radius:12px;border:0 !important;box-shadow:0 12px 30px -14px rgba(22,34,58,.3);padding:4px 14px !important}` });
-  parts.push({ P: gap, el: gap.root, cx: 1520, cy: 250, s: 1.1, r: 2 });
-
-  const commit = await F.part("commitment-tall", Snap.partHtml("commitment-tall", sel("CommitmentCard__card")), { width: 720, height: 360, pad: 40, css: WHITE });
-  parts.push({ P: commit, el: commit.$(sel("CommitmentCard__card")), cx: 400, cy: 815, s: 1.0, r: 2 });
-
-  const doc = new DOMParser().parseFromString(window.SNAPS["interview-tall"].html, "text/html");
-  const saved = doc.querySelector(sel("SavedRecordCard__card")).outerHTML;
-  const rec = await F.part("interview-tall", fixDate(saved), { width: 720, height: 500, pad: 40, css: WHITE });
-  parts.push({ P: rec, el: rec.$(sel("SavedRecordCard__card")), cx: 1520, cy: 800, s: 0.95, r: -2 });
-
-  const adoc = new DOMParser().parseFromString(window.SNAPS["analytics-insight"].html, "text/html");
-  const tiles = [...adoc.querySelectorAll(sel("page__widget"))].slice(0, 3);
-  const ana = await F.part("analytics-insight", `<div style="display:flex;gap:14px">${tiles.map((w) => `<div style="width:250px;display:flex">${w.outerHTML}</div>`).join("")}</div>`, { width: 860, height: 220, pad: 30, css: WHITE + `[class*="__widget"]{flex:1} [class*="__tileValue"]{font-size:30px !important;line-height:1.1 !important} [class*="__tileValueRow"]{height:auto !important;margin:6px 0 4px}` });
-  parts.push({ P: ana, el: ana.root, cx: 960, cy: 975, s: 0.95, r: 0 });
-
-  // 포트폴리오 첫 화면은 그림으로
-  let im = null;
-  for (const n of THUMBS) { im = await loadImg(`../capture/snaps/${n}.png`); if (im) break; }
-  const th = document.createElement("div");
-  th.className = "thumb";
-  th.innerHTML = `<img src="${im.src}" alt="">`;
-  document.querySelector(".stage").appendChild(th);
-  await th.querySelector("img").decode().catch(() => null);
-  const thumb = { host: th, w: 720, h: 450 };
-
-  // ── 0 ~ 2.2 · 부품이 박자마다 자리를 잡는다 ──
-  const BEAT = 0.5108 / 2;
-  parts.forEach((p, i) => {
-    const place = F.centerOn(p.P, p.el, p.cx, p.cy, p.s);
-    p.place = place;
-    gsap.set(p.P.host, { x: place.x, y: place.y, scale: place.scale, rotation: p.r, transformOrigin: "50% 50%" });
-    const at = 0.05 + i * BEAT;
-    tl.set(p.P.host, { autoAlpha: 1 }, at);
-    tl.fromTo(p.P.host, { opacity: 0, y: place.y + 80, scale: place.scale * 0.92 }, { opacity: 1, y: place.y, scale: place.scale, duration: 0.7, ease: "expo.out", immediateRender: false }, at);
-  });
-  // 가운데에 포트폴리오 첫 화면
-  gsap.set(th, { x: 960 - 360 * 0.82, y: 520 - 225 * 0.82, scale: 0.82, autoAlpha: 0 });
-  const tAt = 0.05 + parts.length * BEAT;
-  tl.set(th, { autoAlpha: 1 }, tAt);
-  tl.fromTo(th, { opacity: 0, scale: 0.72 }, { opacity: 1, scale: 0.82, duration: 0.8, ease: "expo.out", immediateRender: false }, tAt);
-  // 머무는 동안 천천히 바깥으로 퍼진다
-  parts.forEach((p) => {
-    const dx = (p.cx - 960) * 0.025, dy = (p.cy - 540) * 0.025;
-    tl.to(p.P.host, { x: p.place.x + dx, y: p.place.y + dy, duration: 1.4, ease: "sine.inOut" }, 1.0);
-  });
-
-  // ── 2.4 ~ 3.0 · 모두 가운데 한 점으로 모인다 ──
-  const GATHER = 2.45;
-  parts.forEach((p, i) => {
-    const r = p.el.getBoundingClientRect();
-    const w = r.width * p.s, h = r.height * p.s;
-    tl.to(p.P.host, { x: `+=${(960 - p.cx)}`, y: `+=${(540 - p.cy)}`, scale: p.s * 0.08, rotation: 0, opacity: 0, duration: 0.6, ease: "power3.in" }, GATHER + i * 0.02);
-  });
-  tl.to(th, { scale: 0.05, x: 960 - 18, y: 540 - 11, opacity: 0, duration: 0.6, ease: "power3.in" }, GATHER + 0.1);
+  // ── 0 ~ 3.0 · 하나의 대화를 거슬러 올라간다 ──
+  // 영상의 목표 · 진단 · 공고 찾기 · 하기로 한 일은 모두 이 한 대화 안에 있다(실제 대화 전체).
+  // 하기로 한 일 카드에서 시작해 대화 맨 위(첫 목표)까지 빠르게 올라가고, 물러나 대화 전체가 한 줄기로 보인다.
+  F.bg(tl, F.C.light, 0);
+  const cm = Chat.messages("commitment-tall");
+  // 「공모전만 다시」 한 번의 왕복(10 · 11번째 메시지)은 목표와 상관없는 목록이라 대화에서 덜어 낸다
+  const convo = cm.filter((m, i) => i !== 10 && i !== 11);
+  const V = await Chat.thread("commitment-tall", convo, { height: 8200, css: `
+    [class*="ToolCard-module"][class*="__card"],[class*="ListPart-module"][class*="__part"],[class*="CommitmentCard-module"][class*="__card"],[class*="RecordDraftCard-module"][class*="__card"]{background:#fff !important;box-shadow:0 20px 50px -26px rgba(22,34,58,.28)}
+    [class*="ToolStep-module"][class*="__summary"]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:600px}` });
+  // 묵은 마감 표시(D-0)는 촬영 데이터가 오래돼 생긴 것이라 숨긴다
+  V.$$("li *").forEach((e) => { if (e.children.length === 0 && /^D-\d+$/.test(e.textContent.trim())) e.style.visibility = "hidden"; });
+  const col = V.root.querySelector(".chat-col");
+  const ms = [...col.children];
+  const last = ms[ms.length - 1], first = ms[0];
+  const cc = col.getBoundingClientRect();
+  const v0 = Chat.fit(V, ms[ms.length - 2], last, 1.9, 90);         // 마지막: 「코드잇 첫 과제를 끝내 볼게요」 → 하기로 한 일
+  const v1 = Chat.fit(V, first, ms[1], 1.9, 90);                    // 맨 위: 첫 목표와 구직 목표 카드
+  const SW = 960 / cc.height;                                       // 대화 전체가 한 줄기로 들어오는 배율
+  const v2 = { x: 960 - (cc.left + cc.width / 2) * SW, y: 540 - (cc.top + cc.height / 2) * SW, scale: SW };
+  gsap.set(V.host, { x: v0.x, y: v0.y, scale: v0.scale, autoAlpha: 1 });
+  // 위로 거슬러 올라간다(가운데가 빠르다)
+  F.move(tl, V, v0, v1, 0.25, 1.45, "power3.inOut");
+  // 물러나 대화 전체가 보인다
+  F.move(tl, V, v1, v2, 1.75, 0.8, "expo.inOut");
+  // 한 줄기가 가운데로 모이며 남색으로 넘어간다
+  tl.to(V.host, { opacity: 0, duration: 0.35, ease: "power2.in" }, 2.65);
+  tl.set(V.host, { autoAlpha: 0 }, 3.0);
   F.bg(tl, F.C.navy, 3.0);
 
   // ── 3.0 ~ 5.6 · 문장 ──

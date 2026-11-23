@@ -1,31 +1,60 @@
-// 공개 사이트를 서로 다른 방문자(새 브라우저 컨텍스트 = 새 세션 · 쿠키 없음)로 여러 번 방문한다.
-// 방문 기록은 사이트의 추적 스크립트가 제품의 실제 수집 경로(/api/analytics/events)로 보낸다.
+// 시연용 방문 쌓기: 공개 사이트에 방문자 여러 명이 실제로 들어와 섹션마다 다르게 머문다.
+// 분석 값은 제품의 추적(공개 사이트 iframe의 섹션 알림 → 섹션 체류)이 기록한 그대로다.
+// 사용: node capture/visitors.mjs <공개 주소> <방문 수> [--seed 7] [--parallel 6]
 import { createRequire } from "node:module";
-import path from "node:path";
-const require = createRequire(import.meta.url);
-const { chromium } = require(path.resolve(import.meta.dirname, "../../../services/web/node_modules/@playwright/test"));
-const SITE = "http://moon-garyeong.site.localhost:3311/";
-// [출처, 끝까지 스크롤하는지, 머무는 정도(초), 연락 · 링크 누르기]
-const visitors = [
-  ["https://www.linkedin.com/", true, 22], ["https://www.linkedin.com/", true, 16], ["https://www.linkedin.com/", false, 6],
-  ["https://career.channel.io/", true, 28], ["https://career.channel.io/", true, 18], ["https://career.channel.io/", false, 9],
-  ["https://www.google.com/", false, 5], ["https://www.google.com/", true, 14],
-  ["https://kr.indeed.com/", true, 20], ["https://kr.indeed.com/", false, 4],
-  [undefined, true, 12], [undefined, false, 7], [undefined, true, 24],
-  ["https://t.co/", false, 3], ["https://github.com/", true, 15],
+const require = createRequire(new URL("../../../services/web/package.json", import.meta.url).pathname);
+const { chromium } = require("@playwright/test");
+
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
+const [url, countArg] = args;
+const COUNT = Number(countArg ?? 4);
+const PARALLEL = Number(opt("parallel", 6));
+let seed = Number(opt("seed", 7));
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const between = (a, b) => Math.round(a + rnd() * (b - a));
+
+// 유입 경로: 직접 방문은 리퍼러 없이
+const REFERRERS = [null, null, "https://www.linkedin.com/", "https://www.wanted.co.kr/", "https://career.channel.io/", "https://www.rallit.com/"];
+// 읽는 방식: 섹션 순번마다 머무는 시간(초) 범위. 뒤로 갈수록 이탈한다.
+const KINDS = [
+  { name: "훑어봄", w: 0.35, stay: [[2, 4], [2, 5], [1, 3]], depth: [1, 3] },
+  { name: "읽음", w: 0.45, stay: [[3, 6], [10, 22], [4, 9], [3, 7], [2, 4]], depth: [3, 5] },
+  { name: "끝까지", w: 0.2, stay: [[4, 7], [16, 30], [8, 14], [5, 10], [3, 6]], depth: [5, 5] },
 ];
-const browser = await chromium.launch({ channel: "chrome", headless: true });
-async function visit([referer, full, secs], i) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ko-KR" });
-  const page = await context.newPage();
-  await page.goto(SITE, { waitUntil: "load", ...(referer ? { referer } : {}) });
-  await page.waitForTimeout(1500);
-  await page.mouse.move(720, 450);
-  const steps = full ? 14 : 4 + (i % 3);
-  for (let s = 0; s < steps; s++) { await page.mouse.wheel(0, 520); await page.waitForTimeout((secs * 1000) / steps); }
+const kind = () => { const r = rnd(); let a = 0; for (const k of KINDS) { a += k.w; if (r < a) return k; } return KINDS[0]; };
+
+const browser = await chromium.launch({ channel: "chrome" });
+const plans = Array.from({ length: COUNT }, () => {
+  const k = kind();
+  return { kind: k, referrer: pick(REFERRERS), depth: between(k.depth[0], k.depth[1]), stays: k.stay.map(([a, b]) => between(a * 1000, b * 1000)) };
+});
+
+async function visit(plan, i) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "networkidle", ...(plan.referrer ? { referer: plan.referrer } : {}) });
+  const frame = page.frames().find((f) => f !== page.mainFrame());
+  // 섹션 위치: 첫 화면(맨 위)과 iframe 안의 섹션들
+  const tops = await frame.evaluate(() => [0, ...[...document.querySelectorAll("section")].map((s) => s.getBoundingClientRect().top + scrollY)]);
+  const n = Math.min(plan.depth, tops.length);
+  for (let s = 0; s < n; s++) {
+    await frame.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), Math.max(0, tops[s] - 40));
+    await page.waitForTimeout(plan.stays[Math.min(s, plan.stays.length - 1)]);
+  }
+  if (n >= tops.length) {
+    await frame.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(1500);
+  }
+  // 떠난다: pagehide가 보이던 섹션을 닫아 보낸다
+  await page.goto("about:blank");
   await page.waitForTimeout(800);
-  await context.close(); // 닫을 때 보이던 섹션의 체류를 마저 보낸다
-  console.log("방문", i + 1, referer ?? "(직접)", full ? "끝까지" : "중간까지", secs + "s");
+  await ctx.close();
+  console.log(`${i + 1}/${COUNT} ${plan.kind.name} 깊이 ${n} ${plan.referrer ?? "직접"}`);
 }
-for (let i = 0; i < visitors.length; i += 3) await Promise.all(visitors.slice(i, i + 3).map((v, j) => visit(v, i + j)));
+
+for (let i = 0; i < plans.length; i += PARALLEL) {
+  await Promise.all(plans.slice(i, i + PARALLEL).map((p, j) => visit(p, i + j)));
+}
 await browser.close();

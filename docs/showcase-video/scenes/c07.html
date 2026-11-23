@@ -23,17 +23,11 @@
 const DURATION = 12.004;  // 58.004 → 70.008 (6마디) — 음악이 가장 큰 구간
 const tl = gsap.timeline({ paused: true });
 // 로컬에서 찍은 공개 주소 글자를 운영 형식({slug}.expresso.ai.kr — services/web/src/lib/public-site.ts)으로 보인다
-const prod = (h) => h.split("site.localhost:3311").join("expresso.ai.kr");
+// 공개 주소는 운영 형식으로, 공개 중 카드의 주소는 열리는 사이트(garyeong-tech)의 것으로 보인다
+const prod = (h) => h.split("moon-garyeong.site.localhost:3311").join("garyeong-tech.site.localhost:3311").split("site.localhost:3311").join("expresso.ai.kr");
 // 박자마다 끊어 보일 공개 사이트(직군이 다른 예시 계정의 실제 생성 · 배포 결과). 없는 것은 건너뛴다
-const SITES = ["look-tech-full", "look2-marketer-full", "look2-designer-full", "look2-planner-full", "look2-developer-full"];
-// 사이트별로 크게 잡을 구간: [가운데 x, 가운데 y(1440 폭 기준 CSS px), 배율]
-const FOCUS = [
-  { from: [720, 1400, 1.0], to: [720, 2330, 1.15] },   // 데이터 분석가: dbt 도식 → 20 → 3 막대
-  { to: [725, 3440, 1.22] },                           // 마케터: 전환율 막대
-  { to: [720, 3080, 1.12] },                           // 디자이너: 컴포넌트 · 기간 막대
-  { to: [720, 3190, 1.06] },                           // 기획자: 38% 진행 막대
-  { to: [720, 3640, 1.0] },                           // 개발자: LCP · JS 막대
-];
+// 끝까지 보여 줄 공개 사이트: 데이터 분석가(디자인 장에서 만들어진 그 사이트, 주소 garyeong-tech)
+const SITE = "look-tech-full";
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 const ready = (async () => {
@@ -72,7 +66,7 @@ const ready = (async () => {
   F.typeSeq(tl, ai, [
     { text: "kang-hayun", at: 3.15, dur: 0.4 },
     { text: "seo-jian", at: 3.75, dur: 0.35, back: 0.15 },
-    { text: "moon-garyeong", at: 4.3, dur: 0.4, back: 0.15 },
+    { text: "garyeong-tech", at: 4.3, dur: 0.4, back: 0.15 },
   ]);
 
   // ── 4.7 ~ 6.0 · 공개 중 — 열기 ──
@@ -96,45 +90,38 @@ const ready = (async () => {
   cur2.click(tl, 5.72, so);
   cur2.out(tl, 5.9);
 
-  // ── 6.0 ~ 12 · 공개된 사이트 — 박자마다 다른 사람의 사이트로 끊는다 ──
-  const imgs = (await Promise.all(SITES.map((n) => loadImg(`../capture/snaps/${n}.png`)))).filter(Boolean);
-  const cuts = [6.0, 8.0, 9.0, 10.0, 11.0, 12.004];
+  // ── 6.0 ~ 12 · 공개된 사이트 하나를 끝까지: 「열기」로 열린 데이터 분석가 사이트를 내려가며 차트에서 멈춘다 ──
+  // (다섯 사람의 다양함은 디자인 장의 워터폴이 맡았다. 여기서는 공개된 진짜 사이트 하나)
+  const siteImg = await loadImg(`../capture/snaps/${SITE}.png`);
   const stage = document.querySelector(".stage");
-  for (let i = 0; i < cuts.length - 1 && i < imgs.length; i++) {
-    const box = document.createElement("div");
-    box.className = "site";
-    box.innerHTML = `<img src="${imgs[i].src}" alt="">`;
-    stage.appendChild(box);
-    const im = box.querySelector("img");
-    await im.decode().catch(() => null);
-    const h = 1920 * (imgs[i].naturalHeight / imgs[i].naturalWidth);
-    const a = cuts[i], b = cuts[i + 1];
-    gsap.set(box, { autoAlpha: 0 });
-    tl.set(box, { autoAlpha: 1 }, a);
-    if (i > 0) tl.set(stage.querySelectorAll(".site")[i - 1], { autoAlpha: 0 }, a);
-    // 첫 컷은 「열기」 자리에서 원으로 퍼진다
-    if (i === 0) tl.fromTo(box, { clipPath: `circle(0px at ${pO.x}px ${pO.y}px)` }, { clipPath: `circle(2300px at ${pO.x}px ${pO.y}px)`, duration: 0.8, ease: "power3.inOut", immediateRender: false }, a - 0.05);
-    // 컷마다 그 지면의 차트 · 도식 구간을 크게 잡는다(첫 화면은 디자인 장에서 보였다)
-    const F0 = FOCUS[i];
-    const k = 1920 / 1440;
-    const cam = (c) => {
-      const S = c[2];
-      const x = Math.max(1920 - 1920 * S, Math.min(0, 960 - c[0] * k * S));
-      const y = Math.max(1080 - h * S, Math.min(0, 540 - c[1] * k * S));
-      return { x, y, scale: S };
-    };
-    gsap.set(im, { transformOrigin: "0 0" });
-    if (F0.from) {
-      // 앞 구간의 도식에서 차트로 내려간다
-      tl.fromTo(im, cam(F0.from), { ...cam(F0.to), duration: (b - a) * 0.8, ease: "power2.inOut", immediateRender: false }, a);
-      tl.to(im, { ...cam([F0.to[0], F0.to[1], F0.to[2] * 1.025]), duration: (b - a) * 0.2, ease: "none" }, a + (b - a) * 0.8);
-    } else {
-      // 차트로 밀고 들어가 머문다
-      const S0 = Math.max(1.0, F0.to[2] * 0.9);
-      tl.fromTo(im, cam([F0.to[0], F0.to[1] + 140, S0]), { ...cam(F0.to), duration: 0.55, ease: "expo.out", immediateRender: false }, a);
-      tl.to(im, { ...cam([F0.to[0], F0.to[1], F0.to[2] * 1.02]), duration: b - a - 0.55, ease: "none" }, a + 0.55);
-    }
-  }
+  const box = document.createElement("div");
+  box.className = "site";
+  box.innerHTML = `<img src="${siteImg.src}" alt="">`;
+  stage.appendChild(box);
+  const im = box.querySelector("img");
+  await im.decode().catch(() => null);
+  const h = 1920 * (siteImg.naturalHeight / siteImg.naturalWidth);
+  const k = 1920 / 1440;
+  // 1440 폭 CSS px의 y를 화면 맨 위로(끝을 넘지 않게)
+  const at = (cssY) => -Math.min(h - 1080, Math.max(0, cssY * k));
+  gsap.set(box, { autoAlpha: 0 });
+  gsap.set(im, { y: 0 });
+  tl.set(box, { autoAlpha: 1 }, 5.95);
+  // 「열기」 자리에서 원으로 퍼진다
+  tl.fromTo(box, { clipPath: `circle(0px at ${pO.x}px ${pO.y}px)` }, { clipPath: `circle(2300px at ${pO.x}px ${pO.y}px)`, duration: 0.8, ease: "power3.inOut", immediateRender: false }, 5.95);
+  // 멈출 자리: 첫 화면 → dbt 도식 → 「20 → 3」 막대 → A/B 도식 → 끝
+  const STOPS = [
+    { t: 6.9, y: 1150, d: 0.8 },   // 대표 사례: 주문 데이터 마트 dbt
+    { t: 8.05, y: 2020, d: 0.75 }, // 결과: 20 → 3 막대
+    { t: 9.25, y: 2700, d: 0.8 },  // 다른 일 둘: 리포트 · A/B 도식
+    { t: 10.5, y: 99999, d: 1.0 }, // 끝(경력)
+  ];
+  let prevY = 0;
+  STOPS.forEach((s) => {
+    tl.fromTo(im, { y: prevY }, { y: at(s.y), duration: s.d, ease: "power3.inOut", immediateRender: false }, s.t);
+    prevY = at(s.y);
+  });
+  window.__end = { siteH: h, siteY: prevY };
 
   tl.set({}, {}, DURATION);
 })();

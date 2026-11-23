@@ -5,15 +5,20 @@
 <title>c08 · 분석</title>
 <link rel="stylesheet" href="theme.css">
 <style>
-  html, body { background: #16223a; }
-  .stage { background: #16223a; }
+  html, body { background: #f7fafe; }
+  .stage { background: #f7fafe; }
+  /* c07 끝의 공개 사이트(같은 그림, 같은 자리)에서 이어 받는다 */
+  .site { position: absolute; inset: 0; overflow: hidden; z-index: 30; }
+  .site img { position: absolute; left: 0; top: 0; width: 1920px; height: auto; display: block; transform-origin: 0 0; }
+  .band { position: absolute; z-index: 31; border-radius: 4px; background: rgba(224,180,134,.32); outline: 2px solid #e0b486; pointer-events: none; }
+  svg.links { position: absolute; inset: 0; z-index: 32; pointer-events: none; overflow: visible; }
 </style>
 </head>
 <body>
 <div class="stage"></div>
 
 <script src="../vendor/gsap/gsap.min.js"></script>
-<script src="../capture/snaps/analytics-insight.js"></script>
+<script src="../capture/snaps/analytics-tech.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
 <script>
@@ -22,78 +27,147 @@ const tl = gsap.timeline({ paused: true });
 const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
 const prod = (h) => h.split("site.localhost:3311").join("expresso.ai.kr");
 const CARDCSS = `[class*="__widget"],[class*="__baristaCard"]{box-shadow:0 30px 80px -30px rgba(22,34,58,.28) !important;border:0 !important;background:#fff}`;
+const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+// c07이 끝까지 보여 준 사이트와 그 사이트의 섹션 경계(1440 폭 CSS px, 공개 사이트 iframe에서 잰 값)
+const SITE = "look-tech-full";
+const SECTIONS = [
+  { top: 996, h: 1619 },   // 주문 데이터 마트를 dbt로 다시 세우다
+  { top: 2615, h: 932 },   // 반복하던 수작업을 절차로 바꿨습니다
+  { top: 3547, h: 1077 },  // 오픈마켓에서 커머스까지
+];
 
 const ready = (async () => {
   await document.fonts.ready;
-  const doc = new DOMParser().parseFromString(prod(window.SNAPS["analytics-insight"].html), "text/html");
+  const doc = new DOMParser().parseFromString(prod(window.SNAPS["analytics-tech"].html), "text/html");
   const widgets = [...doc.querySelectorAll(sel("page__widget"))];
+  const stage = document.querySelector(".stage");
 
-  // ── 0 ~ 1.9 · 문장 ──
-  F.statement(tl, ["방문자 데이터 분석을 통해", "성장하는 나의 <em>포트폴리오</em>"], 0.05, 1.7, { color: "#fff", em: F.C.crema });
+  // ── 0 ~ 2.7 · 방금 끝까지 본 사이트가 물러나고, 섹션마다 머문 시간이 그 섹션에 이어진다 ──
+  const siteImg = await loadImg(`../capture/snaps/${SITE}.png`);
+  const box = document.createElement("div");
+  box.className = "site";
+  box.innerHTML = `<img src="${siteImg.src}" alt="">`;
+  stage.appendChild(box);
+  const im = box.querySelector("img");
+  await im.decode().catch(() => null);
+  const h = 1920 * (siteImg.naturalHeight / siteImg.naturalWidth);
+  const end = { x: 0, y: -(h - 1080), scale: 1 };                       // c07 마지막 프레임과 같은 자리
+  const MH = 980, ms = MH / h, MX = 250, MY = 50;                       // 세로로 긴 축소판
+  const mini = { x: MX, y: MY, scale: ms };
+  gsap.set(im, end);
+  tl.to(im, { ...mini, duration: 1.0, ease: "expo.inOut" }, 0.05);
+  tl.to(im, { boxShadow: "0 30px 80px -30px rgba(22,34,58,.35)", duration: 0.6 }, 0.6);
+  const k = (1920 / 1440) * ms;                                         // CSS px → 축소판 화면 px
+  const bandRect = (s) => ({ x: MX, y: MY + s.top * k, w: 1920 * ms, h: s.h * k });
 
-  // ── 1.9 ~ 4.3 · 방문 · 체류 · 끝까지 읽은 비율 ──
-  F.bg(tl, F.C.mist, 2.4);
+  // 섹션별 체류(실제 분석 화면의 것)
+  const D = await F.part("analytics-tech", `<div style="width:640px">${widgets[5].outerHTML}</div>`, { width: 720, height: 300, pad: 40, css: CARDCSS });
+  const dw = D.$(sel("page__widget"));
+  const DS = 1.75;
+  const dPlace = F.centerOn(D, dw, 1270, 540, DS);
+  F.show(tl, D, 0.75, dPlace, { dy: 60, dur: 0.7 });
+  const rows = D.$$(sel("page__dwellRow"));
+  rows.forEach((row, i) => {
+    const fill = row.querySelector(sel("page__dwellTrack") + " > *");
+    gsap.set(row, { opacity: 0 });
+    tl.fromTo(row, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out", immediateRender: false }, 0.95 + i * 0.12);
+    if (fill) tl.fromTo(fill, { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.9, ease: "power3.out", immediateRender: false }, 1.0 + i * 0.12);
+  });
+
+  // 줄마다 사이트의 그 섹션을 짚는다: 섹션 띠 + 잇는 선(분석 화면의 줄 순서 = 오래 머문 순 = 여기선 섹션 순서와 같다)
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("class", "links");
+  svg.setAttribute("viewBox", "0 0 1920 1080");
+  stage.appendChild(svg);
+  rows.forEach((row, i) => {
+    const b = bandRect(SECTIONS[i]);
+    const band = document.createElement("div");
+    band.className = "band";
+    Object.assign(band.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+    stage.appendChild(band);
+    gsap.set(band, { autoAlpha: 0 });
+    tl.fromTo(band, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: "power2.out", immediateRender: false }, 1.35 + i * 0.15);
+    const p = F.stagePoint(D, row, dPlace);                              // 줄의 가운데(지면 좌표)
+    const rr = row.getBoundingClientRect();
+    const x1 = b.x + b.w + 6, y1 = b.y + b.h / 2;
+    const x2 = p.x - (rr.width / 2) * DS - 14, y2 = p.y;
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", `M ${x1} ${y1} C ${x1 + 120} ${y1}, ${x2 - 120} ${y2}, ${x2} ${y2}`);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "#9a4030");
+    path.setAttribute("stroke-width", "2.5");
+    svg.appendChild(path);
+    const len = path.getTotalLength();
+    gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
+    tl.to(path, { strokeDashoffset: 0, duration: 0.55, ease: "power2.inOut" }, 1.4 + i * 0.15);
+  });
+  // 다 함께 물러난다
+  tl.to([box, svg, ...stage.querySelectorAll(".band")], { opacity: 0, duration: 0.35, ease: "power2.in" }, 2.55);
+  F.hide(tl, D, 2.55, { dy: -40, dur: 0.35 });
+  tl.set([box, svg], { autoAlpha: 0 }, 2.95);
+
+  // ── 2.9 ~ 4.7 · 문장 ──
+  F.bg(tl, F.C.navy, 2.9);
+  F.statement(tl, ["방문자 데이터 분석을 통해", "성장하는 나의 <em>포트폴리오</em>"], 2.95, 1.35, { color: "#fff", em: F.C.crema });
+
+  // ── 4.75 ~ 6.4 · 방문 · 체류 · 끝까지 읽은 비율 ──
+  F.bg(tl, F.C.mist, 4.75);
   const tilesHtml = `<div style="display:flex;gap:16px">${widgets.slice(0, 3).map((w) => `<div style="width:274px;display:flex">${w.outerHTML}</div>`).join("")}</div>`;
-  const T = await F.part("analytics-insight", tilesHtml, { width: 920, height: 240, pad: 30, css: CARDCSS + `
+  const T = await F.part("analytics-tech", tilesHtml, { width: 920, height: 240, pad: 30, css: CARDCSS + `
     [class*="__tileValue"]{font-size:34px !important;line-height:1.1 !important}
     [class*="__widget"]{flex:1}
     [class*="__tileValueRow"]{height:auto !important;margin:6px 0 4px}` });
   const tiles = T.$$(sel("page__widget"));
   const tPlace = F.centerOn(T, T.root, 960, 540, 2.05);
   gsap.set(T.host, { autoAlpha: 1, x: tPlace.x, y: tPlace.y, scale: tPlace.scale, opacity: 0 });
-  tl.set(T.host, { opacity: 1 }, 2.4);
+  tl.set(T.host, { opacity: 1 }, 4.75);
   gsap.set(tiles, { opacity: 0 });
-  tl.fromTo(tiles, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.1, immediateRender: false }, 2.45);
-  // 수치는 0에서 실제 값으로
+  tl.fromTo(tiles, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.1, immediateRender: false }, 4.8);
+  // 수치는 0에서 실제 값으로(시:분 형식은 초로 세어 되돌린다)
   T.$$(sel("page__tileValue")).forEach((v, i) => {
-    const m = v.textContent.trim().match(/^(\d+)(.*)$/);
-    if (!m) return;
-    const n = Number(m[1]), rest = m[2];
+    const raw = v.textContent.trim();
+    const mm = raw.match(/^(\d+):(\d{2})$/);
+    const m = raw.match(/^(\d+)(.*)$/);
     const o = { v: 0 };
-    v.textContent = `0${rest}`;
-    tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { v.textContent = `${Math.round(o.v)}${rest}`; } }, 2.55 + i * 0.1);
+    if (mm) {
+      const n = Number(mm[1]) * 60 + Number(mm[2]);
+      v.textContent = "0:00";
+      tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { const t = Math.round(o.v); v.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; } }, 4.9 + i * 0.1);
+    } else if (m) {
+      const n = Number(m[1]), rest = m[2];
+      v.textContent = `0${rest}`;
+      tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { v.textContent = `${Math.round(o.v)}${rest}`; } }, 4.9 + i * 0.1);
+    }
   });
-  F.move(tl, T, tPlace, F.centerOn(T, T.root, 960, 540, 2.12), 2.9, 1.2, "power1.inOut");
-  tl.to(T.host, { y: "-=70", opacity: 0, duration: 0.35, ease: "power3.in" }, 4.05);
-  tl.set(T.host, { autoAlpha: 0 }, 4.4);
+  F.move(tl, T, tPlace, F.centerOn(T, T.root, 960, 540, 2.12), 5.2, 1.1, "power1.inOut");
+  tl.to(T.host, { y: "-=70", opacity: 0, duration: 0.35, ease: "power3.in" }, 6.2);
+  tl.set(T.host, { autoAlpha: 0 }, 6.55);
 
-  // ── 4.3 ~ 5.9 · 섹션별 체류 ──
-  F.bg(tl, F.C.light, 4.3);
-  const D = await F.part("analytics-insight", `<div style="width:754px">${widgets[5].outerHTML}</div>`, { width: 840, height: 300, pad: 40, css: CARDCSS });
-  const dw = D.$(sel("page__widget"));
-  const dPlace = F.centerOn(D, dw, 960, 540, 2.15);
-  F.show(tl, D, 4.3, dPlace, { dy: 80, dur: 0.7 });
-  D.$$(sel("page__dwellRow")).forEach((row, i) => {
-    const fill = row.querySelector(sel("page__dwellTrack") + " > *");
-    gsap.set(row, { opacity: 0 });
-    tl.fromTo(row, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out", immediateRender: false }, 4.45 + i * 0.1);
-    if (fill) tl.fromTo(fill, { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.9, ease: "power3.out", immediateRender: false }, 4.5 + i * 0.1);
-  });
-  F.hide(tl, D, 5.7, { dy: -60, dur: 0.35 });
-
-  // ── 5.9 ~ 7.2 · 유입 경로 ──
-  const P = await F.part("analytics-insight", `<div style="width:370px">${widgets[6].outerHTML}</div>`, { width: 450, height: 300, pad: 40, css: CARDCSS });
+  // ── 6.4 ~ 7.6 · 유입 경로 ──
+  const P = await F.part("analytics-tech", `<div style="width:370px">${widgets[6].outerHTML}</div>`, { width: 450, height: 420, pad: 40, css: CARDCSS + `[class*="__widget"],[class*="__donutLegend"]{height:auto !important;max-height:none !important;overflow:visible !important}` });
   const pw = P.$(sel("page__widget"));
   const pPlace = F.centerOn(P, pw, 960, 540, 3.1);
-  F.show(tl, P, 5.95, pPlace, { dy: 80, dur: 0.7 });
+  F.show(tl, P, 6.4, pPlace, { dy: 80, dur: 0.7 });
   const donut = P.$(sel("page__donutRow") + " > *");
-  if (donut) tl.fromTo(donut, { rotation: -120, scale: 0.6, opacity: 0, transformOrigin: "50% 50%" }, { rotation: 0, scale: 1, opacity: 1, duration: 1.0, ease: "expo.out", immediateRender: false }, 6.05);
-  const legend = P.$$(sel("page__donutLegend") + " > *");
+  if (donut) tl.fromTo(donut, { rotation: -120, scale: 0.6, opacity: 0, transformOrigin: "50% 50%" }, { rotation: 0, scale: 1, opacity: 1, duration: 1.0, ease: "expo.out", immediateRender: false }, 6.5);
+  // 범례는 줄 단위로(__donutLegend는 줄 안의 칸까지 잡는다)
+  const legend = P.$$(sel("page__donutLegendRow"));
   gsap.set(legend, { opacity: 0 });
-  tl.fromTo(legend, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out", stagger: 0.05, immediateRender: false }, 6.2);
-  F.hide(tl, P, 7.05, { dy: -60, dur: 0.35 });
+  tl.fromTo(legend, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out", stagger: 0.05, immediateRender: false }, 6.65);
+  F.hide(tl, P, 7.45, { dy: -60, dur: 0.35 });
 
-  // ── 7.2 ~ 10 · AI 해설: 무엇을 고치면 좋은지 ──
-  F.bg(tl, F.C.mist, 7.2);
+  // ── 7.6 ~ 10 · AI 해설: 무엇을 고치면 좋은지 ──
+  F.bg(tl, F.C.mist, 7.6);
   const bc = doc.querySelector(sel("page__baristaCard"));
-  const K = await F.part("analytics-insight", `<div style="width:370px">${bc.outerHTML}</div>`, { width: 450, height: 480, pad: 40, css: CARDCSS });
+  const K = await F.part("analytics-tech", `<div style="width:420px">${bc.outerHTML}</div>`, { width: 500, height: 560, pad: 40, css: CARDCSS + `[class*="__baristaCard"] button{display:none !important}` });
   const kc = K.$(sel("page__baristaCard"));
-  const kPlace = F.centerOn(K, kc, 960, 540, 2.2);
-  F.show(tl, K, 7.2, kPlace, { dy: 100, dur: 0.8 });
+  const kPlace = F.centerOn(K, kc, 960, 540, 2.0);
+  F.show(tl, K, 7.6, kPlace, { dy: 100, dur: 0.8 });
   const parts = [...kc.children];
   gsap.set(parts, { opacity: 0 });
-  tl.fromTo(parts, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: "expo.out", stagger: 0.12, immediateRender: false }, 7.4);
-  F.move(tl, K, kPlace, F.centerOn(K, kc, 960, 540, 2.3), 8.2, DURATION - 8.2, "power1.inOut");
+  tl.fromTo(parts, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: "expo.out", stagger: 0.12, immediateRender: false }, 7.8);
+  F.move(tl, K, kPlace, F.centerOn(K, kc, 960, 540, 2.1), 8.5, DURATION - 8.5, "power1.inOut");
 
   tl.set({}, {}, DURATION);
 })();
