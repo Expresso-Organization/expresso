@@ -1,0 +1,13 @@
+import { open, BASE } from "./lib.mjs";
+const id = process.argv[2];
+const { browser, page } = await open(1440, 1000);
+await page.goto(`${BASE}/home?chat=${id}`, { waitUntil: "networkidle" }); await page.waitForTimeout(3000);
+const sp = page.locator("button[class*=specimen]");
+const st = async () => console.log(await sp.evaluateAll(x => x.map(e => e.innerText.split("\n")[0] + "=" + e.getAttribute("aria-pressed"))));
+await st();
+const g = sp.filter({ hasText: "기록에서 그림" }); await g.scrollIntoViewIfNeeded(); await g.click(); await page.waitForTimeout(800); await st();
+await page.getByRole("link", { name: /카탈로그 화면으로/ }).or(page.getByText("카탈로그 화면으로")).first().click();
+await page.waitForTimeout(4000); console.log(page.url());
+console.log((await page.locator("body").innerText()).slice(0, 3000));
+await page.screenshot({ path: "/tmp/catalog.png" });
+await browser.close();

@@ -25,14 +25,14 @@ const tl = gsap.timeline({ paused: true });
 // 로컬에서 찍은 공개 주소 글자를 운영 형식({slug}.expresso.ai.kr — services/web/src/lib/public-site.ts)으로 보인다
 const prod = (h) => h.split("site.localhost:3311").join("expresso.ai.kr");
 // 박자마다 끊어 보일 공개 사이트(직군이 다른 예시 계정의 실제 생성 · 배포 결과). 없는 것은 건너뛴다
-const SITES = ["public-full", "wall-platform-full", "wall-switch-full", "wall-frontend-full", "wall-newgrad-full"];
+const SITES = ["look-tech-full", "look2-marketer-full", "look2-designer-full", "look2-planner-full", "look2-developer-full"];
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 const ready = (async () => {
   await document.fonts.ready;
 
   // ── 0 ~ 1.9 · 문장 ──
-  F.statement(tl, ["주소 하나로", "바로 <em>공개</em>합니다."], 0.05, 1.28, { color: "#fff", em: F.C.crema });
+  F.statement(tl, ["주소 하나로 끝나는", "<em>공개</em>"], 0.05, 1.28, { color: "#fff", em: F.C.crema });
 
   // ── 1.95 ~ 3.0 · 배포 ──
   F.bg(tl, F.C.mist, 1.95);
@@ -62,8 +62,8 @@ const ready = (async () => {
   const aPlace = F.centerOn(A, grp, 960, 540, 3.3);
   F.show(tl, A, 3.0, aPlace, { dy: 50, dur: 0.6 });
   F.typeSeq(tl, ai, [
-    { text: "han-seoyoon", at: 3.15, dur: 0.4 },
-    { text: "oh-taemin", at: 3.75, dur: 0.35, back: 0.15 },
+    { text: "kang-hayun", at: 3.15, dur: 0.4 },
+    { text: "seo-jian", at: 3.75, dur: 0.35, back: 0.15 },
     { text: "moon-garyeong", at: 4.3, dur: 0.4, back: 0.15 },
   ]);
 
@@ -107,8 +107,10 @@ const ready = (async () => {
     // 첫 컷은 「열기」 자리에서 원으로 퍼진다
     if (i === 0) tl.fromTo(box, { clipPath: `circle(0px at ${pO.x}px ${pO.y}px)` }, { clipPath: `circle(2300px at ${pO.x}px ${pO.y}px)`, duration: 0.8, ease: "power3.inOut", immediateRender: false }, a - 0.05);
     // 컷 안에서는 첫 화면에서 시작해 아래로 흐른다(긴 컷일수록 더 멀리)
-    const travel = Math.min(h - 1080, (b - a) * 520);
-    tl.fromTo(im, { y: 0, scale: 1.04, transformOrigin: "50% 0%" }, { y: -travel, scale: 1.0, duration: b - a, ease: i === 0 ? "power2.inOut" : "power1.in", immediateRender: false }, a);
+    // 첫 컷은 첫 화면에서 아래로 내려가고, 나머지는 첫 화면 아래 사례 섹션부터 보인다(첫 화면은 디자인 장에서 보였다)
+    const start = i === 0 ? 0 : Math.min(h - 1080, 1200);
+    const travel = Math.min(h - 1080 - start, (b - a) * 520);
+    tl.fromTo(im, { y: -start, scale: 1.02, transformOrigin: "50% 0%" }, { y: -start - travel, scale: 1.0, duration: b - a, ease: i === 0 ? "power2.inOut" : "none", immediateRender: false }, a);
   }
 
   tl.set({}, {}, DURATION);

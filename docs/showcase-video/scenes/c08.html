@@ -29,10 +29,10 @@ const ready = (async () => {
   const widgets = [...doc.querySelectorAll(sel("page__widget"))];
 
   // ── 0 ~ 1.9 · 문장 ──
-  F.statement(tl, ["누가 어디까지", "<em>읽었는지</em> 봅니다."], 0.05, 1.28, { color: "#fff", em: F.C.crema });
+  F.statement(tl, ["방문자 데이터 분석을 통해", "성장하는 나의 <em>포트폴리오</em>"], 0.05, 1.7, { color: "#fff", em: F.C.crema });
 
   // ── 1.9 ~ 4.3 · 방문 · 체류 · 끝까지 읽은 비율 ──
-  F.bg(tl, F.C.mist, 1.9);
+  F.bg(tl, F.C.mist, 2.4);
   const tilesHtml = `<div style="display:flex;gap:16px">${widgets.slice(0, 3).map((w) => `<div style="width:274px;display:flex">${w.outerHTML}</div>`).join("")}</div>`;
   const T = await F.part("analytics-insight", tilesHtml, { width: 920, height: 240, pad: 30, css: CARDCSS + `
     [class*="__tileValue"]{font-size:34px !important;line-height:1.1 !important}
@@ -41,9 +41,9 @@ const ready = (async () => {
   const tiles = T.$$(sel("page__widget"));
   const tPlace = F.centerOn(T, T.root, 960, 540, 2.05);
   gsap.set(T.host, { autoAlpha: 1, x: tPlace.x, y: tPlace.y, scale: tPlace.scale, opacity: 0 });
-  tl.set(T.host, { opacity: 1 }, 1.9);
+  tl.set(T.host, { opacity: 1 }, 2.4);
   gsap.set(tiles, { opacity: 0 });
-  tl.fromTo(tiles, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.1, immediateRender: false }, 1.95);
+  tl.fromTo(tiles, { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.1, immediateRender: false }, 2.45);
   // 수치는 0에서 실제 값으로
   T.$$(sel("page__tileValue")).forEach((v, i) => {
     const m = v.textContent.trim().match(/^(\d+)(.*)$/);
@@ -51,9 +51,9 @@ const ready = (async () => {
     const n = Number(m[1]), rest = m[2];
     const o = { v: 0 };
     v.textContent = `0${rest}`;
-    tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { v.textContent = `${Math.round(o.v)}${rest}`; } }, 2.1 + i * 0.1);
+    tl.fromTo(o, { v: 0 }, { v: n, duration: 1.1, ease: "power3.out", immediateRender: false, onUpdate: () => { v.textContent = `${Math.round(o.v)}${rest}`; } }, 2.55 + i * 0.1);
   });
-  F.move(tl, T, tPlace, F.centerOn(T, T.root, 960, 540, 2.12), 2.6, 1.6, "power1.inOut");
+  F.move(tl, T, tPlace, F.centerOn(T, T.root, 960, 540, 2.12), 2.9, 1.2, "power1.inOut");
   tl.to(T.host, { y: "-=70", opacity: 0, duration: 0.35, ease: "power3.in" }, 4.05);
   tl.set(T.host, { autoAlpha: 0 }, 4.4);
 

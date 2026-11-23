@@ -2,124 +2,132 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>c09 · 동시 성장 → 워드마크</title>
+<title>c09 · 모이는 부품 → Expresso 2.0</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="../assets/fonts/phosphor.css">
 <style>
-  /* 20쪽(최종-발표-개정.html 「Expresso 2.0의 핵심」 vh-dusk)과 같은 값 */
-  html, body { background: #16223a; }
-  .stage { background: #16223a; }
-  .tint { position: absolute; inset: 0; background: linear-gradient(118deg, rgba(22,34,58,0) 0 38%, #45201b 74%, #8a3a2b 100%); opacity: 0; }
-  .ring { position: absolute; left: 776px; top: 236px; width: 1040px; height: 660px; transform-origin: 520px 350px; }
-  .ring svg { position: absolute; inset: 0; width: 1040px; height: 660px; overflow: visible; }
-  .core { position: absolute; left: 520px; top: 350px; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; background: var(--espresso); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
-  .core i { font-size: 40px; }
-  .core b { font-family: var(--font-brand); font-size: 31px; font-weight: 500; line-height: 1.12; letter-spacing: -.025em; }
-  .core b em { font-style: normal; color: var(--crema); }
-  .core b .lt { font-weight: 400; opacity: .9; }
-  .gn { position: absolute; width: 168px; height: 168px; margin: -84px 0 0 -84px; border-radius: 50%; background: #fff; border: 3px solid var(--crema); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink); }
-  .gn i { font-size: 52px; color: var(--espresso); }
-  .gn .nm { font-size: 30px; font-weight: 600; letter-spacing: -.03em; }
-  .gl { position: absolute; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: 27px; font-weight: 600; line-height: 1.3; color: var(--crema); letter-spacing: -.02em; }
-  .gl i { font-size: 30px; }
-  .gl.r { transform: translate(0, -50%); }
-  .gl.bl { transform: translate(-100%, 0); }
-  .say { position: absolute; left: 112px; top: 300px; width: 620px; }
-  .say .big { font-size: 80px; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; color: #fff; }
-  .say .big em { font-style: normal; color: var(--crema); }
-  .say ul { list-style: none; margin-top: 44px; display: grid; gap: 16px; }
-  .say li { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; border-top: 1px solid rgba(255,255,255,.14); padding-top: 16px; }
-  .say li b { font-size: 30px; font-weight: 600; letter-spacing: -.02em; color: #fff; }
-  .say li span { font-size: 27px; color: #9fb0c9; letter-spacing: -.015em; }
-  .mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
-  .w { display: inline-block; }
-  /* 끝 — 2쪽 정지 화면과 같은 배치 */
-  .poster { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); }
-  .poster .wm { font-family: var(--font-brand); font-weight: 500; font-size: 190px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; }
-  .poster .wm em { font-style: normal; color: var(--crema); }
-  .poster .cap { height: 44px; visibility: hidden; }
+  html, body { background: #e6ebf3; }
+  .stage { background: #e6ebf3; }
+  .thumb { position: absolute; left: 0; top: 0; width: 720px; aspect-ratio: 1440 / 900; border-radius: 12px; overflow: hidden; transform-origin: 0 0; z-index: 22; box-shadow: 0 30px 70px -24px rgba(22,34,58,.35); }
+  .thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: none; }
+  .wm { font-family: var(--font-brand); font-weight: 500; font-size: 200px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; display: flex; align-items: baseline; }
+  .wm em { font-style: normal; color: var(--crema); }
+  .wm .ver { display: inline-flex; overflow: hidden; margin-left: .22em; padding-bottom: .06em; }
+  .wm .ver span { display: inline-block; }
+  .wm .zero { color: transparent; background: linear-gradient(135deg, #fff 0 62.5%, var(--crema) 62.5% 100%); -webkit-background-clip: text; background-clip: text; }
 </style>
 </head>
 <body>
-<div class="stage">
-  <div class="tint" id="tint"></div>
-  <div class="ring" id="ring">
-    <svg id="space" viewBox="0 0 1040 660"><g style="fill:none;stroke:rgba(224,180,134,.2);stroke-width:1.5"><circle cx="520" cy="350" r="400"/><circle cx="520" cy="350" r="560" style="stroke:rgba(224,180,134,.15)"/><circle cx="520" cy="350" r="750" style="stroke:rgba(224,180,134,.11)"/><circle cx="520" cy="350" r="980" style="stroke:rgba(224,180,134,.08)"/></g></svg>
-    <svg id="under" viewBox="0 0 1040 660">
-      <defs><marker id="tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill:#e0b486"/></marker></defs>
-      <circle id="orbit" cx="520" cy="350" r="262" style="fill:none;stroke:rgba(224,180,134,.55);stroke-width:3"/>
-      <line class="ar" x1="520" y1="240" x2="520" y2="186" style="stroke:#e0b486;stroke-width:4" marker-end="url(#tip)"/>
-      <line class="ar" x1="615.3" y1="405" x2="662" y2="432" style="stroke:#e0b486;stroke-width:4" marker-end="url(#tip)"/>
-      <line class="ar" x1="424.7" y1="405" x2="378" y2="432" style="stroke:#e0b486;stroke-width:4" marker-end="url(#tip)"/>
-    </svg>
-    <div class="core" id="core"><i class="ph ph-chat-circle-dots"></i><b>Expre<em>ss</em>o<br><span class="lt">Agent</span></b></div>
-    <div class="gn" style="left:520px;top:88px"><i class="ph ph-user"></i><div class="nm">사용자</div></div>
-    <div class="gl r" style="left:630px;top:88px"><i class="ph ph-chat-circle-dots"></i>구직 목표 파악 · 활동 추천</div>
-    <div class="gn" style="left:747px;top:481px"><i class="ph ph-notebook"></i><div class="nm">커리어</div></div>
-    <div class="gl" style="left:663px;top:583px"><i class="ph ph-chat-circle-dots"></i>커리어 기록 작성 유도 · 보조</div>
-    <div class="gn" style="left:293px;top:481px"><i class="ph ph-palette"></i><div class="nm">포트폴리오</div></div>
-    <div class="gl bl" style="left:377px;top:583px"><i class="ph ph-chat-circle-dots"></i>포트폴리오 작성 도움</div>
-  </div>
-  <div class="say" id="say">
-    <div class="big" id="big"></div>
-    <ul id="list">
-      <li><b>사용자</b><span>추천받은 활동으로 목표에 필요한 역량 확보</span></li>
-      <li><b>커리어</b><span>활동의 기록 축적</span></li>
-      <li><b>포트폴리오</b><span>쌓인 기록 기반의 작성과 갱신</span></li>
-    </ul>
-  </div>
-  <div class="poster" id="poster"><span class="wm">Expre<em>ss</em>o</span><span class="cap">.</span></div>
-</div>
+<div class="stage"></div>
 
 <script src="../vendor/gsap/gsap.min.js"></script>
+<script src="../capture/snaps/goal-chat-tall.js"></script>
+<script src="../capture/snaps/commitment-tall.js"></script>
+<script src="../capture/snaps/interview-tall.js"></script>
+<script src="../capture/snaps/analytics-insight.js"></script>
+<script src="snap.js"></script>
+<script src="film.js"></script>
 <script>
 const DURATION = 10.007;  // 79.993 → 90.0 (5마디)
 const tl = gsap.timeline({ paused: true });
+const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
+const CARD = 'section[class*="DiagnosisCard-module"]';
+const reqName = (li) => (li.querySelector('[class*="__requirement"]').firstChild.textContent || "").trim();
+const fixDate = (h) => h.split("11월 23일").join("12월 4일");
+const WHITE = `[class*="__card"],[class*="__widget"]{background:#fff !important;box-shadow:0 30px 70px -24px rgba(22,34,58,.3) !important;border:0 !important}`;
+// 첫 화면 그림: 한 사람의 기록으로 만든 지면 중 하나(없으면 앞서 찍은 지면)
+const THUMBS = ["look-tech"];
+const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 const ready = (async () => {
-  await document.fonts.load('40px "Phosphor"').catch(() => null);
   await document.fonts.ready;
-  const ring = document.getElementById("ring");
-  const nodes = [...ring.querySelectorAll(".gn")];
-  const labels = [...ring.querySelectorAll(".gl")];
-  const arrows = [...ring.querySelectorAll(".ar")];
+  const parts = [];
 
-  // 처음에는 도식이 지면 가운데에, 크게
-  const CENTER = { x: 960 - (776 + 520), y: 540 - (236 + 350) };
-  gsap.set(ring, { x: CENTER.x, y: CENTER.y, scale: 1.18 });
+  // ── 부품: 앞 장들에서 쓴 실제 화면 조각 여섯 ──
+  const goal = await F.part("goal-chat-tall", Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__card")), { width: 720, height: 420, pad: 40, css: WHITE });
+  parts.push({ P: goal, el: goal.$(sel("RecordDraftCard__card")), cx: 400, cy: 270, s: 1.0, r: -3 });
 
-  // ── 0 ~ 2.0 · 가운데 에이전트에서 둘레로 ──
-  tl.fromTo("#core", { scale: 0.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: "back.out(1.6)" }, 0.0);
-  tl.fromTo("#space", { scale: 1.35, opacity: 0, transformOrigin: "520px 350px" }, { scale: 1, opacity: 1, duration: 1.6, ease: "power3.inOut" }, 0.0);
-  const orbit = document.getElementById("orbit");
-  const len = 2 * Math.PI * 262;
-  gsap.set(orbit, { strokeDasharray: len, strokeDashoffset: len, rotation: -90, svgOrigin: "520 350" });
-  tl.to(orbit, { strokeDashoffset: 0, duration: 1.2, ease: "power2.inOut" }, 0.35);
-  nodes.forEach((n, i) => tl.fromTo(n, { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.7, ease: "back.out(2)" }, 0.6 + i * 0.18));
-  arrows.forEach((a, i) => {
-    const l = Math.hypot(a.x2.baseVal.value - a.x1.baseVal.value, a.y2.baseVal.value - a.y1.baseVal.value);
-    tl.fromTo(a, { strokeDasharray: l, strokeDashoffset: l, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 0.75 + i * 0.18);
+  const after = new DOMParser().parseFromString(Snap.partHtml("commitment-tall", CARD, 1), "text/html");
+  const card = after.querySelector(CARD);
+  const ul = card.querySelector("ul");
+  ul.replaceChildren(...[...ul.children].filter((li) => ["AWS", "LLM", "Kafka"].includes(reqName(li))));
+  [...card.children].forEach((c) => { if (c !== ul) c.remove(); });
+  const gap = await F.part("commitment-tall", card.outerHTML, { width: 640, height: 300, pad: 30, css: `
+    section{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important}
+    ul{border:0 !important;display:flex;flex-direction:column;gap:10px}
+    li{background:#fff;border-radius:12px;border:0 !important;box-shadow:0 12px 30px -14px rgba(22,34,58,.3);padding:4px 14px !important}` });
+  parts.push({ P: gap, el: gap.root, cx: 1520, cy: 250, s: 1.1, r: 2 });
+
+  const commit = await F.part("commitment-tall", Snap.partHtml("commitment-tall", sel("CommitmentCard__card")), { width: 720, height: 360, pad: 40, css: WHITE });
+  parts.push({ P: commit, el: commit.$(sel("CommitmentCard__card")), cx: 400, cy: 815, s: 1.0, r: 2 });
+
+  const doc = new DOMParser().parseFromString(window.SNAPS["interview-tall"].html, "text/html");
+  const saved = doc.querySelector(sel("SavedRecordCard__card")).outerHTML;
+  const rec = await F.part("interview-tall", fixDate(saved), { width: 720, height: 500, pad: 40, css: WHITE });
+  parts.push({ P: rec, el: rec.$(sel("SavedRecordCard__card")), cx: 1520, cy: 800, s: 0.95, r: -2 });
+
+  const adoc = new DOMParser().parseFromString(window.SNAPS["analytics-insight"].html, "text/html");
+  const tiles = [...adoc.querySelectorAll(sel("page__widget"))].slice(0, 3);
+  const ana = await F.part("analytics-insight", `<div style="display:flex;gap:14px">${tiles.map((w) => `<div style="width:250px;display:flex">${w.outerHTML}</div>`).join("")}</div>`, { width: 860, height: 220, pad: 30, css: WHITE + `[class*="__widget"]{flex:1} [class*="__tileValue"]{font-size:30px !important;line-height:1.1 !important} [class*="__tileValueRow"]{height:auto !important;margin:6px 0 4px}` });
+  parts.push({ P: ana, el: ana.root, cx: 960, cy: 975, s: 0.95, r: 0 });
+
+  // 포트폴리오 첫 화면은 그림으로
+  let im = null;
+  for (const n of THUMBS) { im = await loadImg(`../capture/snaps/${n}.png`); if (im) break; }
+  const th = document.createElement("div");
+  th.className = "thumb";
+  th.innerHTML = `<img src="${im.src}" alt="">`;
+  document.querySelector(".stage").appendChild(th);
+  await th.querySelector("img").decode().catch(() => null);
+  const thumb = { host: th, w: 720, h: 450 };
+
+  // ── 0 ~ 2.2 · 부품이 박자마다 자리를 잡는다 ──
+  const BEAT = 0.5108 / 2;
+  parts.forEach((p, i) => {
+    const place = F.centerOn(p.P, p.el, p.cx, p.cy, p.s);
+    p.place = place;
+    gsap.set(p.P.host, { x: place.x, y: place.y, scale: place.scale, rotation: p.r, transformOrigin: "50% 50%" });
+    const at = 0.05 + i * BEAT;
+    tl.set(p.P.host, { autoAlpha: 1 }, at);
+    tl.fromTo(p.P.host, { opacity: 0, y: place.y + 80, scale: place.scale * 0.92 }, { opacity: 1, y: place.y, scale: place.scale, duration: 0.7, ease: "expo.out", immediateRender: false }, at);
   });
-  tl.fromTo(labels, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.12 }, 1.3);
+  // 가운데에 포트폴리오 첫 화면
+  gsap.set(th, { x: 960 - 360 * 0.82, y: 520 - 225 * 0.82, scale: 0.82, autoAlpha: 0 });
+  const tAt = 0.05 + parts.length * BEAT;
+  tl.set(th, { autoAlpha: 1 }, tAt);
+  tl.fromTo(th, { opacity: 0, scale: 0.72 }, { opacity: 1, scale: 0.82, duration: 0.8, ease: "expo.out", immediateRender: false }, tAt);
+  // 머무는 동안 천천히 바깥으로 퍼진다
+  parts.forEach((p) => {
+    const dx = (p.cx - 960) * 0.025, dy = (p.cy - 540) * 0.025;
+    tl.to(p.P.host, { x: p.place.x + dx, y: p.place.y + dy, duration: 1.4, ease: "sine.inOut" }, 1.0);
+  });
 
-  // ── 2.0 ~ 3.6 · 도식이 제자리로 물러나고 왼쪽에 문장 — 20쪽과 같은 그림 ──
-  tl.to(ring, { x: 0, y: 0, scale: 1, duration: 1.3, ease: "power3.inOut" }, 2.0);
-  const big = document.getElementById("big");
-  big.innerHTML = ["사용자 · 커리어 ·", "포트폴리오의", "<em>동시</em> <em>성장</em>"].map((l) => `<div>${l.split(" ").map((w) => `<span class="mask"><span class="w">${w}</span></span>`).join(" ")}</div>`).join("");
-  const words = [...big.querySelectorAll(".w")];
-  gsap.set(words, { yPercent: 118 });
-  tl.to(words, { yPercent: 0, duration: 0.85, ease: "expo.out", stagger: 0.06 }, 2.6);
-  tl.fromTo("#list li", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.1 }, 3.2);
-  tl.fromTo("#tint", { opacity: 0, x: 0.46 * 1920 }, { opacity: 1, x: 0, duration: 1.5, ease: "power3.inOut" }, 2.4);
-  tl.to(ring, { scale: 1.025, duration: 2.5, ease: "sine.inOut" }, 3.4);
+  // ── 2.4 ~ 3.0 · 모두 가운데 한 점으로 모인다 ──
+  const GATHER = 2.45;
+  parts.forEach((p, i) => {
+    const r = p.el.getBoundingClientRect();
+    const w = r.width * p.s, h = r.height * p.s;
+    tl.to(p.P.host, { x: `+=${(960 - p.cx)}`, y: `+=${(540 - p.cy)}`, scale: p.s * 0.08, rotation: 0, opacity: 0, duration: 0.6, ease: "power3.in" }, GATHER + i * 0.02);
+  });
+  tl.to(th, { scale: 0.05, x: 960 - 18, y: 540 - 11, opacity: 0, duration: 0.6, ease: "power3.in" }, GATHER + 0.1);
+  F.bg(tl, F.C.navy, 3.0);
 
-  // ── 6.0 ~ 10 · 처음의 정지 화면으로 돌아온다 ──
-  tl.to([words, "#list li"], { yPercent: -40, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.015 }, 5.9);
-  tl.to(ring, { scale: 0.6, opacity: 0, duration: 0.7, ease: "power3.in" }, 6.0);
-  gsap.set("#poster", { autoAlpha: 0 });
-  tl.to("#poster", { autoAlpha: 1, duration: 0.6, ease: "power2.inOut" }, 6.5);
-  tl.fromTo("#poster .wm", { y: 40, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 1.2, ease: "expo.out" }, 6.7);
-  tl.fromTo("#poster", { backgroundSize: "112% 100%" }, { backgroundSize: "100% 100%", duration: 3.3, ease: "none" }, 6.7);
+  // ── 3.0 ~ 5.6 · 문장 ──
+  F.statement(tl, ["목표부터 포트폴리오까지", "하나의 <em>대화</em>"], 3.05, 2.0, { color: "#fff", em: F.C.crema, size: 112 });
+
+  // ── 5.8 ~ 10 · Expresso 2.0 ──
+  const end = document.createElement("div");
+  end.className = "end";
+  end.innerHTML = `<div class="wm"><span class="name">Expre<em>ss</em>o</span><span class="ver"><span class="d">2</span><span class="dot">.</span><span class="zero">0</span></span></div>`;
+  document.querySelector(".stage").appendChild(end);
+  const name = end.querySelector(".name");
+  const ver = [...end.querySelectorAll(".ver span")];
+  gsap.set(end, { autoAlpha: 0 });
+  tl.set(end, { autoAlpha: 1 }, 5.8);
+  tl.fromTo(name, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1.0, ease: "expo.out", immediateRender: false }, 5.8);
+  tl.fromTo(ver, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "expo.out", stagger: 0.08, immediateRender: false }, 6.35);
+  gsap.set(ver, { yPercent: 110 });
+  tl.fromTo(end.querySelector(".wm"), { scale: 0.985 }, { scale: 1.015, duration: 3.6, ease: "none", immediateRender: false }, 6.3);
 
   tl.set({}, {}, DURATION);
 })();

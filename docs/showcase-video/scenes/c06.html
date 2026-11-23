@@ -7,61 +7,57 @@
 <style>
   html, body { background: #9a4030; }
   .stage { background: #9a4030; }
-  .wall { position: absolute; inset: -240px -60px; display: flex; gap: 28px; justify-content: center; z-index: 15; }
-  .col { display: flex; flex-direction: column; gap: 28px; width: 470px; flex: 0 0 470px; }
-  .tile { width: 470px; aspect-ratio: 1440 / 900; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -20px rgba(0,0,0,.45); background: #222; }
-  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .pageHost { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; border-radius: 10px; z-index: 25; }
+  .shot { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; z-index: 25; }
+  .shot img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .full { position: absolute; inset: 0; overflow: hidden; z-index: 35; background: #fff; }
+  .full img { width: 100%; height: 100%; display: block; object-fit: cover; transform-origin: 50% 50%; }
 </style>
 </head>
 <body>
 <div class="stage"></div>
 
 <script src="../vendor/gsap/gsap.min.js"></script>
-<script src="../capture/snaps/portfolio-chat-tall.js"></script>
-<script src="../capture/snaps/design-drawing.js"></script>
-<script src="../capture/snaps/preview.js"></script>
+<script src="../capture/snaps/tech-chat-tall.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
 <script>
 const DURATION = 14.002;  // 44.002 → 58.004 (7마디)
 const tl = gsap.timeline({ paused: true });
 const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
-// 여러 사람의 포트폴리오 첫 화면(직군이 다른 예시 계정으로 실제 생성) — 없는 것은 건너뛴다
-const WALL = ["preview", "wall-platform", "wall-switch", "wall-newgrad", "wall-frontend", "wall-ml"];
-
+// 첫 화면 다섯: 디자인 고르기 대화에서 이어지는 지면(데이터 분석가)과 사람마다 다른 직무의 지면 넷
+const FIRST = "look-tech";
+const OTHERS = ["look2-marketer", "look2-designer", "look2-planner", "look2-developer"];
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 const ready = (async () => {
   await document.fonts.ready;
 
   // ── 0 ~ 1.9 · 문장 ──
-  F.statement(tl, ["쌓인 기록으로", "포트폴리오를 <em>디자인</em>합니다."], 0.05, 1.28, { color: "#fff", em: F.C.crema });
+  F.statement(tl, ["사람마다 다르게", "<em>디자인</em>되는 포트폴리오"], 0.05, 1.28, { color: "#fff", em: F.C.crema });
 
-  // ── 1.9 ~ 6.6 · 스타일 · 레이아웃 · 그래픽을 따로 고른다 ──
+  // ── 1.9 ~ 6.6 · 스타일 · 레이아웃 · 그래픽을 따로 고른다(실제 대화의 디자인 카드) ──
   F.bg(tl, F.C.light, 1.9);
-  const doc = new DOMParser().parseFromString(window.SNAPS["portfolio-chat-tall"].html, "text/html");
+  const doc = new DOMParser().parseFromString(window.SNAPS["tech-chat-tall"].html, "text/html");
   const design = doc.querySelectorAll(sel("BrewDesignCard__card"))[0];
   const rowEls = [...design.querySelectorAll(sel("DesignChat__proposalRow"))];
   const picks = rowEls.map((r) => [...r.querySelectorAll(sel("DesignChat__specimen"))].findIndex((b) => b.getAttribute("aria-pressed") === "true"));
   rowEls.forEach((r) => r.querySelectorAll(sel("DesignChat__specimen")).forEach((b) => b.setAttribute("aria-pressed", "false")));
-  const rows = [];
   const slots = [[1.95, 3.45], [3.45, 4.95], [4.95, 6.6]];
   for (let k = 0; k < 3; k++) {
-    const R = await F.part("portfolio-chat-tall", rowEls[k].outerHTML, { width: 720, height: 560, pad: 40, css: `
-      section{margin:0 !important} h4{font-size:15px !important}` });
+    const R = await F.part("tech-chat-tall", rowEls[k].outerHTML, { width: 720, height: 560, pad: 40, css: `section{margin:0 !important} h4{font-size:15px !important}` });
     const specs = R.$$(sel("DesignChat__specimen"));
-    const scale = k === 2 ? 2.3 : 2.2;
-    const place = F.centerOn(R, R.root, 960, 545, scale);
+    // 줄 높이에 맞춰 지면 높이 안에 들어오게
+    const rh = R.root.getBoundingClientRect().height;
+    const scale = Math.min(k === 2 ? 2.3 : 2.2, 960 / rh);
+    const place = F.centerOn(R, R.root.querySelector("ul") || R.root, 960, 560, scale);
     const [a, b] = slots[k];
     gsap.set(R.host, { x: place.x, y: place.y, scale });
     tl.set(R.host, { autoAlpha: 1 }, a);
-    // 들어오기: 오른쪽에서 밀려 들어오고, 나가기: 왼쪽으로 밀려 나간다
     tl.fromTo(R.host, { x: place.x + 520, opacity: 0 }, { x: place.x, opacity: 1, duration: 0.6, ease: "expo.out", immediateRender: false }, a);
     const items = R.$$("li");
     gsap.set(items, { opacity: 0 });
     tl.fromTo(items, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.55, ease: "expo.out", stagger: 0.06, immediateRender: false }, a + 0.08);
-    const chosen = specs[picks[k]];
+    const chosen = specs[Math.max(0, picks[k])];
     const tPick = a + (b - a) * 0.6;
     tl.set(chosen, { attr: { "aria-pressed": "true" } }, tPick);
     tl.fromTo(chosen, { scale: 0.94 }, { scale: 1, duration: 0.45, ease: "back.out(2.4)", immediateRender: false }, tPick);
@@ -72,14 +68,16 @@ const ready = (async () => {
       tl.to(R.host, { y: "-=60", opacity: 0, duration: 0.35, ease: "power3.in" }, b - 0.25);
       tl.set(R.host, { autoAlpha: 0 }, b + 0.1);
     }
-    rows.push(R);
   }
 
-  // ── 6.6 ~ 9.7 · 첫 화면: 청사진이 그려지고 실제 지면으로 바뀐다 ──
+  // ── 6.6 ~ 8.9 · 고른 조합의 청사진이 그려지고 실제 첫 화면으로 바뀐다 ──
   F.bg(tl, F.C.mist, 6.55);
-  const thumbHtml = Snap.partHtml("design-drawing", '[data-state="drawing"]');
-  const T = await F.part("design-drawing", thumbHtml, { width: 760, height: 560, pad: 40, css: `
-    [class*="__thumbName"]{display:none !important}` });
+  const thumb = doc.querySelector(sel("DesignChat__thumb"));
+  // 같은 카드의 「그리는 중」 상태(제품의 실제 상태 표시)로 둔다
+  thumb.removeAttribute("data-state");   // 실패 상태의 흐림을 걷는다
+  const small = thumb.querySelector(sel("DesignChat__thumbName") + " small");
+  if (small) small.textContent = "그리는 중";
+  const T = await F.part("tech-chat-tall", thumb.outerHTML, { width: 760, height: 560, pad: 40, css: `[class*="__thumbName"]{display:none !important} [class*="__frame"]{opacity:1 !important}` });
   const frame = T.$(sel("DesignChat__frame"));
   frame.style.boxShadow = "0 30px 80px -30px rgba(22,34,58,.3)";
   const tScale = 2.5;
@@ -87,56 +85,44 @@ const ready = (async () => {
   F.show(tl, T, 6.6, tPlace, { dy: 100, dur: 0.8 });
   const wires = T.$$(sel("DesignChat__wire") + " > i");
   gsap.set(wires, { opacity: 0 });
-  tl.fromTo(wires, { opacity: 0, scale: 0.85, transformOrigin: "0 0" }, { opacity: 1, scale: 1, duration: 0.6, ease: "expo.out", stagger: 0.15, immediateRender: false }, 6.85);
-  const prog = T.$(sel("DesignChat__progress"));
-  if (prog) tl.fromTo(prog, { scaleX: 0, transformOrigin: "0 50%" }, { scaleX: 1, duration: 1.3, ease: "power1.inOut", immediateRender: false }, 6.8);
-  // 실제 첫 화면을 청사진 틀과 같은 자리 · 크기로 얹고 왼쪽에서 오른쪽으로 연다
+  tl.fromTo(wires, { opacity: 0, scale: 0.85, transformOrigin: "0 0" }, { opacity: 1, scale: 1, duration: 0.55, ease: "expo.out", stagger: 0.1, immediateRender: false }, 6.85);
   const fr = frame.getBoundingClientRect();
-  const fw = fr.width * tScale, fh = fr.height * tScale;
-  const pageHost = document.createElement("div");
-  pageHost.className = "pageHost";
-  document.querySelector(".stage").appendChild(pageHost);
-  await Snap.mount("preview", pageHost);
-  const pScale = fw / 1440;
-  gsap.set(pageHost, { x: tPlace.x + fr.left * tScale, y: tPlace.y + fr.top * tScale, width: 1440, height: fh / pScale, scale: pScale, autoAlpha: 0 });
-  tl.set(pageHost, { autoAlpha: 1 }, 8.1);
-  tl.fromTo(pageHost, { clipPath: "inset(0% 100% 0% 0% round 10px)" }, { clipPath: "inset(0% 0% 0% 0% round 10px)", duration: 0.9, ease: "expo.inOut", immediateRender: false }, 8.1);
-  // 다 그려진 뒤 지면이 앞으로 나온다
-  tl.to([pageHost], { scale: pScale * 1.06, x: `-=${fw * 0.03}`, y: `-=${fh * 0.03}`, duration: 1.2, ease: "power1.inOut" }, 8.9);
-  tl.to([pageHost, T.host], { opacity: 0, duration: 0.35, ease: "power2.in" }, 9.75);
-  tl.set([pageHost, T.host], { autoAlpha: 0 }, 10.1);
+  const fx = tPlace.x + fr.left * tScale, fy = tPlace.y + fr.top * tScale, fw = fr.width * tScale, fh = fr.height * tScale;
+  const first = await loadImg(`../capture/snaps/${FIRST}.png`);
+  const shot = document.createElement("div");
+  shot.className = "shot";
+  shot.innerHTML = `<img src="${first.src}" alt="">`;
+  document.querySelector(".stage").appendChild(shot);
+  await shot.querySelector("img").decode().catch(() => null);
+  gsap.set(shot, { x: fx, y: fy, width: fw, height: fh, borderRadius: 10, autoAlpha: 0 });
+  tl.set(shot, { autoAlpha: 1 }, 7.9);
+  tl.fromTo(shot, { clipPath: "inset(0% 100% 0% 0% round 10px)" }, { clipPath: "inset(0% 0% 0% 0% round 10px)", duration: 0.8, ease: "expo.inOut", immediateRender: false }, 7.9);
 
-  // ── 9.9 ~ 14 · 사람마다 다른 포트폴리오 ──
-  F.bg(tl, F.C.navy, 9.95);
-  const imgs = (await Promise.all(WALL.map((n) => loadImg(`../capture/snaps/${n}.png`)))).filter(Boolean);
-  const wall = document.createElement("div");
-  wall.className = "wall";
-  document.querySelector(".stage").appendChild(wall);
-  const cols = [];
-  for (let c = 0; c < 4; c++) {
-    const col = document.createElement("div");
-    col.className = "col";
-    for (let r = 0; r < 5; r++) {
-      const ORDER = [[0, 1, 2, 3, 4], [4, 5, 0, 1, 2], [3, 2, 4, 5, 0], [1, 3, 5, 0, 4]];   // 행 · 열마다 이웃이 겹치지 않게
-      const im = imgs[ORDER[c][r] % imgs.length];
-      const tile = document.createElement("div");
-      tile.className = "tile";
-      tile.innerHTML = `<img src="${im.src}" alt="">`;
-      col.appendChild(tile);
-    }
-    wall.appendChild(col);
-    cols.push(col);
+  // ── 8.9 ~ 10 · 첫 화면이 지면 전체로 열린다 ──
+  const FULL = 8.95;
+  tl.to(shot, { x: 0, y: 0, width: 1920, height: 1080, borderRadius: 0, duration: 0.9, ease: "expo.inOut" }, FULL);
+  tl.to(T.host, { opacity: 0, duration: 0.3 }, FULL + 0.2);
+  tl.fromTo(shot.querySelector("img"), { scale: 1 }, { scale: 1.03, duration: 1.0, ease: "none", immediateRender: false }, FULL + 0.9);
+
+  // ── 10 ~ 14 · 사람마다 다른 지면 — 박자(1초)마다 끊는다 ──
+  const imgs = (await Promise.all(OTHERS.map((n) => loadImg(`../capture/snaps/${n}.png`)))).filter(Boolean);
+  const cuts = [10.0, 11.0, 12.0, 13.0, DURATION];
+  const stage = document.querySelector(".stage");
+  let prev = shot;
+  for (let i = 0; i < imgs.length; i++) {
+    const box = document.createElement("div");
+    box.className = "full";
+    box.innerHTML = `<img src="${imgs[i].src}" alt="">`;
+    stage.appendChild(box);
+    await box.querySelector("img").decode().catch(() => null);
+    gsap.set(box, { autoAlpha: 0 });
+    const a = cuts[i], b = cuts[i + 1];
+    tl.set(box, { autoAlpha: 1 }, a);
+    tl.set(prev, { autoAlpha: 0 }, a);
+    // 컷마다 아주 천천히 밀어 들어간다
+    tl.fromTo(box.querySelector("img"), { scale: 1.0 }, { scale: 1.035, duration: b - a, ease: "none", immediateRender: false }, a);
+    prev = box;
   }
-  await Promise.all([...wall.querySelectorAll("img")].map((i) => i.decode().catch(() => null)));
-  gsap.set(wall, { autoAlpha: 0 });
-  tl.set(wall, { autoAlpha: 1 }, 9.95);
-  cols.forEach((col, c) => {
-    const dir = c % 2 === 0 ? -1 : 1;
-    const tiles = [...col.children];
-    tl.fromTo(tiles, { opacity: 0, y: 120 * -dir }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", stagger: 0.07, immediateRender: false }, 9.95 + c * 0.08);
-    tl.fromTo(col, { y: dir * 120 }, { y: -dir * 160, duration: DURATION - 9.95, ease: "none", immediateRender: false }, 9.95);
-  });
-  tl.fromTo(wall, { scale: 1.06 }, { scale: 1.0, duration: DURATION - 9.95, ease: "power1.out", immediateRender: false }, 9.95);
 
   tl.set({}, {}, DURATION);
 })();
