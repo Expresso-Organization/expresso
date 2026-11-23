@@ -24,6 +24,7 @@
 <script src="../capture/snaps/commitment-tall.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
+<script src="chat.js"></script>
 <script>
 const DURATION = 10.008;  // 15.999 → 26.007 (5마디)
 const tl = gsap.timeline({ paused: true });
@@ -37,39 +38,57 @@ const ready = (async () => {
   // ── 0 ~ 1.9 · 문장 ──
   F.statement(tl, ["채용 공고와 내 기록을", "<em>맞춰</em> 보는 진단"], 0.05, 1.28, { size: 104 });
 
-  // ── 1.9 ~ 4.1 · 채용 공고 38건 ──
-  F.bg(tl, F.C.navy, 1.95);
-  // 뒤로 흐르는 실제 채용 공고 행(공고 탐색 결과 목록)
-  const listDoc = new DOMParser().parseFromString(window.SNAPS["commitment-tall"].html, "text/html");
-  const jobsList = listDoc.querySelectorAll(sel("ListPart__part"))[2] || listDoc.querySelectorAll(sel("ListPart__part"))[0];
-  const flows = [];
-  for (const [cx, dir, s] of [[330, 1, 1.9], [1590, -1, 1.9]]) {
-    const L = await F.part("commitment-tall", jobsList.outerHTML, { width: 640, height: 520, pad: 20, z: 10, css: `
-      *{background:transparent !important;border-color:rgba(255,255,255,.14) !important;box-shadow:none !important;color:#fff !important}
-      svg,i{opacity:.7} [class*="__head"],[class*="__count"],header{display:none !important}` });
-    L.host.style.filter = "blur(1.5px)";
-    const place = F.centerOn(L, L.root, cx, 540, s);
-    gsap.set(L.host, { x: place.x, y: place.y + dir * 160, scale: s });
-    tl.set(L.host, { autoAlpha: 1 }, 1.95);
-    tl.fromTo(L.host, { opacity: 0, y: place.y + dir * 160 }, { opacity: 0.13, y: place.y - dir * 130, duration: 1.85, ease: "none", immediateRender: false }, 1.95);
-    tl.to(L.host, { opacity: 0, duration: 0.3 }, 3.82);
-    tl.set(L.host, { autoAlpha: 0 }, 4.15);
-    flows.push(L);
-  }
-  const num = document.getElementById("num");
-  const o = { v: 0 };
+  // ── 1.9 ~ 4.6 · 대화: 「부족한 걸 봐 주세요」 → Expresso AI의 작업 내역 → 진단 카드 ──
   gsap.set("#stat", { autoAlpha: 0 });
-  tl.set("#stat", { autoAlpha: 1 }, 1.95);
-  tl.fromTo("#stat .n", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out" }, 1.95);
-  tl.fromTo(o, { v: 0 }, { v: 38, duration: 1.1, ease: "power3.out", onUpdate: () => { num.textContent = String(Math.round(o.v)); } }, 2.0);
-  tl.fromTo("#stat .lab > *", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out", stagger: 0.1 }, 2.2);
-  tl.to("#stat", { scale: 1.04, duration: 1.8, ease: "none" }, 2.2);
-  tl.to("#stat", { y: -70, opacity: 0, duration: 0.4, ease: "power3.in" }, 3.8);
-  tl.set("#stat", { autoAlpha: 0 }, 4.2);
-
-  // ── 4.1 ~ 7.3 · 요건 다섯 줄이 크게 ──
-  F.bg(tl, F.C.light, 4.1);
+  F.bg(tl, F.C.light, 1.95);
   const pick = ["SQL", "Python", "AWS", "LLM", "Kafka"];
+  const cm = Chat.messages("commitment-tall");
+  const ask = cm[4], ans = cm[5].cloneNode(true);
+  // 진단 카드는 다음 장면이 크게 보여 줄 다섯 줄만 남긴다
+  const items = ans.querySelector('ul[class*="ToolCard-module"][class*="__items"]');
+  items.replaceChildren(...[...items.children].filter((li) => pick.includes(reqName(li))));
+  const Q = await Chat.thread("commitment-tall", [ask, ans], { css: `
+    [class*="ToolCard-module"][class*="__card"]{background:#fff !important;box-shadow:0 24px 60px -28px rgba(22,34,58,.28)}
+    [class*="ToolStep-module"][class*="__summary"]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:600px}` });
+  const [qm, am] = [...Q.root.firstElementChild.children];
+  const ident = am.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+  const steps = [am.querySelector(".aui-tool-group-trigger"), ...am.querySelectorAll('[class*="ToolStep-module"][class*="__step"]')];
+  const dcard = am.querySelector('section[class*="DiagnosisCard-module"]');
+  const head = [...dcard.children].filter((c) => c.tagName !== "UL");
+  const summary = dcard.querySelector('[class*="ToolCard-module"][class*="__summary"]');
+  const dlis = [...dcard.querySelectorAll("li")];
+  const S = 2.1;
+  // 말풍선과 AI 답이 늘 한 화면에
+  const p0 = Chat.fit(Q, qm, qm, S, 80, 440);
+  gsap.set(Q.host, { x: p0.x, y: p0.y + 40, scale: S });
+  tl.set(Q.host, { autoAlpha: 1 }, 1.95);
+  F.move(tl, Q, { ...p0, y: p0.y + 40 }, p0, 1.95, 0.5, "expo.out");
+  Chat.userIn(tl, qm, 1.98);
+  Chat.rise(tl, [ident], 2.4);
+  Chat.rise(tl, steps, 2.5, 0.07);
+  const p1 = Chat.fit(Q, qm, steps[steps.length - 1], S);
+  F.move(tl, Q, p0, p1, 2.45, 0.5, "power3.out");
+  Chat.rise(tl, [dcard], 2.95);
+  Chat.rise(tl, head, 3.05, 0.06);
+  Chat.stream(tl, summary, 3.15, 0.55);
+  // 진단 카드가 나오면 작업 내역은 접힌다(제품의 「작업 내역」 접힘 상태) — 말풍선 · 답 · 카드가 한 화면에 크게 들어오게
+  const trace = am.querySelector(".aui-tool-group-content");
+  const traceH = trace.getBoundingClientRect().height;
+  trace.style.display = "none";
+  const p2 = Chat.fit(Q, qm, summary, S);
+  F.move(tl, Q, p1, p2, 2.95, 0.55, "power3.out");
+  Chat.rise(tl, dlis, 3.55, 0.07);
+  const p3 = Chat.fit(Q, qm, dcard, S, 50);
+  trace.style.display = "";
+  trace.style.overflow = "hidden";
+  tl.fromTo(trace, { height: traceH, opacity: 1 }, { height: 0, opacity: 0, duration: 0.45, ease: "power3.inOut", immediateRender: false }, 2.92);
+  const chev = am.querySelector(".aui-tool-group-trigger-chevron");
+  if (chev) tl.fromTo(chev, { rotation: 0 }, { rotation: -90, duration: 0.3, ease: "power2.out", immediateRender: false }, 2.92);
+  F.move(tl, Q, p2, p3, 3.5, 0.75, "power3.inOut");
+  tl.to(Q.host, { opacity: 0, duration: 0.3, ease: "power1.in" }, 4.35);
+  tl.set(Q.host, { autoAlpha: 0 }, 4.7);
+
+  // ── 4.6 ~ 7.3 · 요건 다섯 줄이 크게 ──
   const before = new DOMParser().parseFromString(Snap.partHtml("diagnosis-tall", CARD, 0), "text/html");
   const after = new DOMParser().parseFromString(Snap.partHtml("commitment-tall", CARD, 1), "text/html");
   const afterStatus = new Map([...after.querySelectorAll("li")].map((li) => [reqName(li), li.querySelector('[class*="__status"]').outerHTML]));
@@ -86,17 +105,17 @@ const ready = (async () => {
   const rows = R.$$("li");
   const rPlace = F.centerOn(R, R.root, 960, 540, 2.55);
   gsap.set(R.host, { x: rPlace.x, y: rPlace.y, scale: rPlace.scale });
-  tl.set(R.host, { autoAlpha: 1 }, 4.1);
+  tl.set(R.host, { autoAlpha: 1 }, 4.6);
   gsap.set(rows, { opacity: 0 });
   rows.forEach((li, i) => {
-    const at = 4.15 + i * 0.14;
+    const at = 4.65 + i * 0.12;
     tl.fromTo(li, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", immediateRender: false }, at);
     const fill = li.querySelector('[class*="__bar"] > span');
     if (fill) tl.fromTo(fill, { scaleX: 0, transformOrigin: "0% 50%" }, { scaleX: 1, duration: 0.9, ease: "power3.out", immediateRender: false }, at + 0.15);
     const st = li.querySelector('[class*="__status"]');
     if (st) tl.fromTo(st, { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2.4)", immediateRender: false }, at + 0.45);
   });
-  F.move(tl, R, rPlace, F.centerOn(R, R.root, 960, 540, 2.7), 4.1, 3.2, "power1.inOut");
+  F.move(tl, R, rPlace, F.centerOn(R, R.root, 960, 540, 2.7), 4.6, 2.7, "power1.inOut");
 
   // ── 7.3 ~ 8.6 · 해 본 적 없는 것은 「부족」으로 ──
   const gap = rows.filter((li) => afterStatus.has(reqName(li)) && afterStatus.get(reqName(li)).includes('"gap"'));

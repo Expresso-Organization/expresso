@@ -14,6 +14,11 @@
   .wm em { font-style: normal; color: var(--crema); }
   .wm .ver { display: inline-flex; overflow: hidden; margin-left: .22em; padding-bottom: .06em; }
   .wm .ver span { display: inline-block; }
+  /* Expresso Agent 워드마크 — 최종 발표 자료(.vh-wm)와 같은 짝: Outfit, Expresso 500 · Agent 300, 어두운 바탕에서 흰 글자에 ss만 크레마 */
+  .agent { position: absolute; left: 0; right: 0; top: 640px; display: flex; justify-content: center; z-index: 41; pointer-events: none; }
+  .agent .vh-wm { font-family: var(--font-brand); font-weight: 500; font-size: 84px; line-height: 1; letter-spacing: -.025em; color: #fff; white-space: nowrap; }
+  .agent .vh-wm em { font-style: normal; color: var(--crema); }
+  .agent .vh-wm .lt { font-weight: 300; }
   /* 오프닝(c01) 2쪽 정지 화면과 같은 바탕 */
   .dusk { position: absolute; inset: 0; z-index: 30; background: linear-gradient(118deg, #16223a 0 38%, #45201b 74%, #8a3a2b 100%); pointer-events: none; }
   .wm .zero { color: transparent; background: linear-gradient(135deg, #fff 0 62.5%, var(--crema) 62.5% 100%); -webkit-background-clip: text; background-clip: text; }
@@ -115,7 +120,17 @@ const ready = (async () => {
   F.bg(tl, F.C.navy, 3.0);
 
   // ── 3.0 ~ 5.6 · 문장 ──
-  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], 3.05, 2.0, { color: "#fff", em: F.C.crema, size: 92 });
+  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], 3.05, 2.0, { color: "#fff", em: F.C.crema, size: 92, y: -60 });
+  // 문장 아래: Expresso Agent 워드마크(최종 발표 자료의 것)
+  const agent = document.createElement("div");
+  agent.className = "agent";
+  agent.innerHTML = `<span class="vh-wm">Expre<em>ss</em>o <span class="lt">Agent</span></span>`;
+  document.querySelector(".stage").appendChild(agent);
+  gsap.set(agent, { autoAlpha: 0 });
+  tl.set(agent, { autoAlpha: 1 }, 3.55);
+  tl.fromTo(agent, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", immediateRender: false }, 3.55);
+  tl.to(agent, { opacity: 0, y: -20, duration: 0.35, ease: "power3.in" }, 5.0);
+  tl.set(agent, { autoAlpha: 0 }, 5.4);
 
   // ── 5.3 ~ · 끝 화면 바탕: 오프닝의 바탕이 걷혀 나간 방향 그대로 되돌아 덮는다 ──
   const dusk = document.createElement("div");

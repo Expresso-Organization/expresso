@@ -24,6 +24,7 @@
 <script src="../capture/snaps/tech-chat-tall.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
+<script src="chat.js"></script>
 <script>
 const DURATION = 14.002;  // 44.002 → 58.004 (7마디)
 const tl = gsap.timeline({ paused: true });
@@ -46,7 +47,33 @@ const ready = (async () => {
   const rowEls = [...design.querySelectorAll(sel("DesignChat__proposalRow"))];
   const picks = rowEls.map((r) => [...r.querySelectorAll(sel("DesignChat__specimen"))].findIndex((b) => b.getAttribute("aria-pressed") === "true"));
   rowEls.forEach((r) => r.querySelectorAll(sel("DesignChat__specimen")).forEach((b) => b.setAttribute("aria-pressed", "false")));
-  const slots = [[1.95, 3.45], [3.45, 4.95], [4.95, 6.6]];
+  // 1.9 ~ 3.0 · 대화: Expresso AI가 기록에서 본 인상을 말하고 디자인 카드를 띄운다
+  const tm = Chat.messages("tech-chat-tall");
+  // 고르기 전 상태로 둔다(다음 컷에서 하나씩 고른다)
+  const tm5 = tm[5].cloneNode(true);
+  tm5.querySelectorAll('[aria-pressed="true"]').forEach((b) => b.setAttribute("aria-pressed", "false"));
+  const D = await Chat.thread("tech-chat-tall", [tm5], { css: `
+    [class*="BrewDesignCard-module"][class*="__card"]{background:#fff !important;box-shadow:0 24px 60px -28px rgba(22,34,58,.28)}
+    [class*="ToolStep-module"][class*="__detail"]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:600px}` });
+  const dm = D.root.querySelector(".chat-col").firstElementChild;
+  const dIdent = dm.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+  const dSteps = [...dm.querySelectorAll('[class*="ToolStep-module"][class*="__step"]')];
+  const dCard = dm.querySelector(sel("BrewDesignCard__card"));
+  const say = dm.querySelector(sel("BrewDesignCard__say"));
+  const row0 = dm.querySelector(sel("DesignChat__proposalRow"));
+  const dS = 1.9;
+  const d0 = Chat.anchor(D, say, dS, 560);
+  gsap.set(D.host, { x: d0.x, y: d0.y + 40, scale: dS });
+  tl.set(D.host, { autoAlpha: 1 }, 1.92);
+  F.move(tl, D, { ...d0, y: d0.y + 40 }, d0, 1.92, 0.4, "expo.out");
+  Chat.rise(tl, [dIdent, ...dSteps], 1.95, 0.06);
+  Chat.rise(tl, [dCard], 2.1);
+  Chat.stream(tl, say, 2.15, 0.6);
+  const d1 = Chat.anchor(D, row0, dS, 900);
+  F.move(tl, D, d0, d1, 2.3, 0.5, "power3.inOut");
+  tl.to(D.host, { opacity: 0, duration: 0.25, ease: "power1.in" }, 2.7);
+  tl.set(D.host, { autoAlpha: 0 }, 2.96);
+  const slots = [[3.0, 4.2], [4.2, 5.4], [5.4, 6.6]];
   for (let k = 0; k < 3; k++) {
     const R = await F.part("tech-chat-tall", rowEls[k].outerHTML, { width: 720, height: 560, pad: 40, css: `section{margin:0 !important} h4{font-size:15px !important}` });
     const specs = R.$$(sel("DesignChat__specimen"));
@@ -156,7 +183,8 @@ const ready = (async () => {
     col.appendChild(t);
     return h;
   };
-  const TOP = -170, BOT = 1255;
+  // 위로 흐르는 열(짝수)은 아래를, 아래로 흐르는 열(홀수)은 위를 더 채운다
+  const RANGE = (c) => (c % 2 === 0 ? [-40, 1225] : [-140, 1120]);
   for (let c = 0; c < COLS; c++) {
     const col = document.createElement("div"); col.className = "col";
     const x = GAP + c * (CW + GAP);
@@ -170,6 +198,7 @@ const ready = (async () => {
     if (c === 2) col.lastChild.dataset.center = "1";
     // 아래로 채우고, 위로 채운다
     let y = ay + ah + GAP;
+    const [TOP, BOT] = RANGE(c);
     while (y < BOT) { const [src, r] = next(c); y += place(col, x, src, r, y) + GAP; }
     y = ay - GAP;
     while (y > TOP) { const [src, r] = next(c); const h = CW * r; place(col, x, src, r, y - h); y -= h + GAP; }
@@ -190,7 +219,7 @@ const ready = (async () => {
   tl.fromTo(center, { borderRadius: 0 }, { borderRadius: 10, duration: 0.6, ease: "power2.out", immediateRender: false }, Z + 0.5);
   // 물러나는 동안부터 열이 번갈아 위아래로 흐른다
   cols.forEach((col, c) => {
-    const d = (c % 2 === 0 ? -1 : 1) * (c === 2 ? 70 : 150);
+    const d = (c % 2 === 0 ? -1 : 1) * (c === 2 ? 60 : 110);
     tl.fromTo(col, { y: 0 }, { y: d, duration: DURATION - Z, ease: "power1.inOut", immediateRender: false }, Z);
   });
   tl.to(world, { ...cam(0.96), duration: DURATION - Z - 1.5, ease: "none" }, Z + 1.5);

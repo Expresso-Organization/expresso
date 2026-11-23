@@ -17,6 +17,7 @@
 <script src="../capture/snaps/diagnosis-tall.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
+<script src="chat.js"></script>
 <script>
 const DURATION = 8.010;   // 26.007 → 34.017 (4마디)
 const tl = gsap.timeline({ paused: true });
@@ -46,55 +47,69 @@ const ready = (async () => {
   // ── 0.5 ~ 2.4 · 문장 ──
   F.statement(tl, ["부족한 경험을 채울", "<em>활동</em>을 추천"], 0.5, 1.28, { color: "#fff", em: F.C.crema, size: 110 });
 
-  // ── 2.3 ~ 4.7 · 채용 공고와 활동 ──
+  // ── 2.3 ~ 4.7 · 대화: 「채울 공고랑 공모전도 찾아 주세요」 → Expresso AI가 찾은 공고와 활동 ──
   F.bg(tl, F.C.light, 2.35);
-  const doc = new DOMParser().parseFromString(window.SNAPS["commitment-tall"].html, "text/html");
-  const parts = doc.querySelectorAll(sel("ListPart__part"));
-  const jobs = parts[2];
-  const acts = parts[3];
-  // 공고 네 줄 + 코드잇 부트캠프 한 줄을 한 목록으로
-  const jobRows = [...jobs.querySelectorAll("li")].slice(0, 4);
-  const codeit = [...acts.querySelectorAll("li")].find((li) => li.textContent.includes("코드잇"));
-  const listUl = jobs.querySelector("ul");
-  listUl.replaceChildren(...jobRows, codeit);
-  const J = await F.part("commitment-tall", jobs.outerHTML, { width: 680, height: 520, pad: 30, css: `
-    section{background:transparent !important;border:0 !important;box-shadow:none !important}
-    [class*="__head"],header{display:none !important}
-    ul{display:flex;flex-direction:column;gap:10px;border:0 !important}
-    li{background:#fff;border-radius:12px;border:0 !important;box-shadow:0 8px 24px -12px rgba(22,34,58,.25)}` });
+  const cm = Chat.messages("commitment-tall");
+  const ask = cm[6], ans = cm[9].cloneNode(true);
+  // 찾은 목록만 남긴다: 공고 세 줄, 활동은 코드잇 부트캠프를 포함한 세 줄
+  const lists = [...ans.querySelectorAll(sel("ListPart__part"))];
+  const below = ans.querySelector('[class*="AgentChat-module"][class*="__belowParts"]');
+  below.replaceChildren(...[...below.children].filter((c) => lists.some((l) => c.contains(l))));
+  const jobUl = lists[0].querySelector("ul");
+  jobUl.replaceChildren(...[...jobUl.children].slice(0, 3));
+  const actUl = lists[1].querySelector("ul");
+  const actLis = [...actUl.children];
+  const cdi = actLis.findIndex((li) => li.textContent.includes("코드잇"));
+  actUl.replaceChildren(...actLis.filter((li, i) => i === cdi || i < 2).slice(0, 3));
+  const J = await Chat.thread("commitment-tall", [ask, ans], { css: `
+    [class*="ListPart-module"][class*="__part"]{background:#fff !important;box-shadow:0 20px 50px -26px rgba(22,34,58,.28)}` });
   // 묵은 마감 표시(D-0)는 촬영 데이터가 오래돼 생긴 것이라 숨긴다
   J.$$("li *").forEach((e) => { if (e.children.length === 0 && /^D-\d+$/.test(e.textContent.trim())) e.style.visibility = "hidden"; });
-  const jl = J.$$("li");
-  const jPlace = F.centerOn(J, J.root, 960, 540, 2.35);
-  gsap.set(J.host, { x: jPlace.x, y: jPlace.y, scale: jPlace.scale });
+  const [qm, am] = [...J.root.querySelector(".chat-col").children];
+  const ident = am.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+  const parts2 = [...am.querySelectorAll(sel("ListPart__part"))];
+  const jl = parts2.flatMap((p) => [...p.querySelectorAll("li")]);
+  const codeit = jl.find((li) => li.textContent.includes("코드잇"));
+  const S = 2.0;
+  // 말풍선과 AI 답이 늘 한 화면에
+  const j0 = Chat.fit(J, qm, qm, S, 80, 440);
+  gsap.set(J.host, { x: j0.x, y: j0.y + 40, scale: S });
   tl.set(J.host, { autoAlpha: 1 }, 2.35);
+  F.move(tl, J, { ...j0, y: j0.y + 40 }, j0, 2.35, 0.3, "expo.out");
+  Chat.userIn(tl, qm, 2.38);
+  Chat.rise(tl, [ident], 2.65);
+  Chat.rise(tl, parts2, 2.72, 0.12);
   gsap.set(jl, { opacity: 0 });
-  jl.forEach((li, i) => {
-    const at = 2.4 + i * 0.13 + (i === jl.length - 1 ? 0.35 : 0);
-    tl.fromTo(li, { opacity: 0, x: 140 }, { opacity: 1, x: 0, duration: 0.75, ease: "expo.out", immediateRender: false }, at);
-  });
-  // 마지막 줄(부트캠프)이 들어오면 나머지는 물러나고 그 줄만 남는다
-  const last = jl[jl.length - 1];
-  tl.set(last, { outline: "2px solid #9a4030", outlineOffset: "-1px" }, 3.6);
-  tl.to(last, { boxShadow: "0 16px 40px -16px rgba(154,64,48,.45)", duration: 0.35 }, 3.6);
-  tl.to(jl.slice(0, -1), { opacity: 0.28, duration: 0.4 }, 3.65);
-  F.move(tl, J, jPlace, F.centerOn(J, last, 960, 540, 2.9), 3.7, 0.85, "expo.inOut");
-  tl.to(J.host, { opacity: 0, y: "-=40", duration: 0.35, ease: "power3.in" }, 4.55);
-  tl.set(J.host, { autoAlpha: 0 }, 4.9);
+  jl.forEach((li, i) => tl.fromTo(li, { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: 0.6, ease: "expo.out", immediateRender: false }, 2.8 + i * 0.07));
+  const j1 = Chat.fit(J, qm, parts2[parts2.length - 1], S, 60);
+  F.move(tl, J, j0, j1, 2.7, 0.75, "power3.inOut");
+  // 부트캠프 줄이 짚이고, 그 줄로 다가간다
+  tl.set(codeit, { outline: "2px solid #9a4030", outlineOffset: "-1px", borderRadius: "10px" }, 3.6);
+  tl.to(jl.filter((li) => li !== codeit), { opacity: 0.3, duration: 0.4 }, 3.65);
+  F.move(tl, J, j1, Chat.focus(J, codeit, 2.8, 960, 540), 3.7, 0.8, "expo.inOut");
+  tl.to(J.host, { opacity: 0, y: "-=40", duration: 0.3, ease: "power3.in" }, 4.5);
+  tl.set(J.host, { autoAlpha: 0 }, 4.85);
 
-  // ── 4.7 ~ 8.0 · 하기로 한 일 ──
-  F.bg(tl, F.C.mist, 4.75);
-  const ccHtml = Snap.partHtml("commitment-tall", sel("CommitmentCard__card"));
-  const K = await F.part("commitment-tall", ccHtml, { width: 720, height: 420, pad: 40 });
-  const kc = K.$(sel("CommitmentCard__card"));
-  kc.style.boxShadow = "0 30px 80px -30px rgba(22,34,58,.28)";
-  kc.style.background = "#fff";
-  const kPlace = F.centerOn(K, kc, 960, 540, 2.35);
-  F.show(tl, K, 4.75, kPlace, { dy: 140, dur: 1.0 });
-  const kids = [...kc.children];
-  gsap.set(kids, { opacity: 0 });
-  tl.fromTo(kids, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.1, immediateRender: false }, 5.0);
-  F.move(tl, K, kPlace, F.centerOn(K, kc, 960, 540, 2.48), 5.8, DURATION - 5.8, "power1.inOut");
+  // ── 4.7 ~ 8.0 · 대화: 「코드잇 부트캠프 첫 과제를 끝내 볼게요」 → 하기로 한 일 ──
+  const K = await Chat.thread("commitment-tall", [cm[12], cm[13]], { css: `
+    [class*="CommitmentCard-module"][class*="__card"]{background:#fff !important;box-shadow:0 24px 60px -28px rgba(22,34,58,.28)}` });
+  const [km, ka] = [...K.root.querySelector(".chat-col").children];
+  const kIdent = ka.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+  const kMd = ka.querySelector(".aui-md");
+  const kc = ka.querySelector(sel("CommitmentCard__card"));
+  const kS = 2.0;
+  const k0 = Chat.fit(K, km, km, kS, 80, 440);
+  gsap.set(K.host, { x: k0.x, y: k0.y + 40, scale: kS });
+  tl.set(K.host, { autoAlpha: 1 }, 4.75);
+  F.move(tl, K, { ...k0, y: k0.y + 40 }, k0, 4.75, 0.35, "expo.out");
+  Chat.userIn(tl, km, 4.78);
+  Chat.rise(tl, [kIdent], 5.1);
+  Chat.stream(tl, kMd, 5.2, 0.7);
+  Chat.rise(tl, [kc], 5.75);
+  Chat.rise(tl, [...kc.children], 5.85, 0.08);
+  const k1 = Chat.fit(K, km, kc, kS);
+  F.move(tl, K, k0, k1, 5.1, 0.8, "power3.inOut");
+  F.move(tl, K, k1, Chat.fit(K, km, kc, 2.25, 50), 6.4, DURATION - 6.4, "power1.inOut");
 
   tl.set({}, {}, DURATION);
 })();

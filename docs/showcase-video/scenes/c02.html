@@ -18,6 +18,7 @@
 <script src="../capture/snaps/goal-card-pending.js"></script>
 <script src="snap.js"></script>
 <script src="film.js"></script>
+<script src="chat.js"></script>
 <script>
 const DURATION = 9.985;   // 6.014 → 15.999 (5마디)
 const tl = gsap.timeline({ paused: true });
@@ -92,39 +93,54 @@ const ready = (async () => {
   // 6.3 · 다른 말풍선은 흩어지고 실제 목표만 남는다
   bubbles.slice(0, 4).forEach(({ B }, i) => tl.to(B.host, { opacity: 0, duration: 0.4, ease: "power2.in" }, 6.35 + i * 0.03));
   const mine = bubbles[4];
-  tl.to(mine.B.host, { y: "-=140", opacity: 0, duration: 0.45, ease: "power3.in" }, 6.75);
+  tl.to(mine.B.host, { y: "-=140", opacity: 0, duration: 0.4, ease: "power3.in" }, 6.5);
 
-  // ── 6.9 ~ 10 · 구직 목표 카드 — 저장 ──
-  F.bg(tl, F.C.mist, 6.95);
+  // ── 6.9 ~ 10 · 대화: 보낸 목표 → Expresso AI가 구직 목표 카드를 띄운다 → 저장 ──
+  F.bg(tl, F.C.light, 6.95);
+  const gm = Chat.messages("goal-chat-tall");
+  const ask = gm[0], ans = gm[1].cloneNode(true);
+  // 대화 속 카드를 저장 전 상태(저장 버튼이 있는 카드)로 바꾸고, 저장 뒤 줄은 숨겨 둔다
   const cardHtml = Snap.partHtml("goal-card-pending", sel("RecordDraftCard__card"));
   const doneHtml = Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__done"));
-  const K = await F.part("goal-card-pending", cardHtml, { width: 720, height: 520, pad: 40, z: 30 });
-  const card = K.$(sel("RecordDraftCard__card"));
-  card.style.boxShadow = "0 30px 80px -30px rgba(22,34,58,.28)";
-  const actions = K.$(sel("RecordDraftCard__actions"));
+  ans.querySelector(sel("RecordDraftCard__card")).outerHTML = cardHtml;
+  const K = await Chat.thread("goal-chat-tall", [ask, ans], { z: 30, css: `
+    [class*="RecordDraftCard-module"][class*="__card"]{background:#fff !important;box-shadow:0 24px 60px -28px rgba(22,34,58,.28)}` });
+  const [qm, am] = [...K.root.firstElementChild.children];
+  const card = am.querySelector(sel("RecordDraftCard__card"));
+  const actions = card.querySelector(sel("RecordDraftCard__actions"));
   actions.insertAdjacentHTML("afterend", doneHtml);
   const done = actions.nextElementSibling;
   gsap.set(done, { display: "none" });
   const save = [...actions.querySelectorAll("button")].find((b) => b.textContent.trim() === "저장");
-  const kPlace = F.centerOn(K, card, 960, 560, 2.5);
-  F.show(tl, K, 6.95, kPlace, { dy: 120, dur: 1.0 });
+  const ident = am.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+  const trace = [am.querySelector(".aui-tool-group-trigger"), ...am.querySelectorAll('[class*="ToolStep-module"][class*="__step"] > :not(div)'), ...am.querySelectorAll('[class*="ToolStep-module"][class*="__title"]')].filter(Boolean);
+  const md = am.querySelector(".aui-md");
+  const S = 2.1;
+  // 말풍선과 AI 답이 늘 한 화면에: 말풍선에서 시작해 답이 길어질수록 물러난다
+  const p0 = Chat.fit(K, qm, qm, S, 80, 440);
+  gsap.set(K.host, { x: p0.x, y: p0.y + 40, scale: S });
+  tl.set(K.host, { autoAlpha: 1 }, 6.95);
+  F.move(tl, K, { ...p0, y: p0.y + 40 }, p0, 6.95, 0.45, "expo.out");
+  Chat.userIn(tl, qm, 6.98);
+  Chat.rise(tl, [ident], 7.25);
+  Chat.rise(tl, trace, 7.32, 0.06);
+  Chat.rise(tl, [card], 7.45);
   const rows = [...card.querySelectorAll(sel("RecordDraftCard__change"))];
-  tl.fromTo(rows, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.12, immediateRender: false }, 7.25);
-  tl.fromTo(actions, { opacity: 0 }, { opacity: 1, duration: 0.4, immediateRender: false }, 7.7);
-  gsap.set([...rows, actions], { opacity: 0 });
-  // 천천히 다가간다
-  const kNear = F.centerOn(K, card, 960, 560, 2.62);
-  F.move(tl, K, kPlace, kNear, 8.9, DURATION - 8.9, "power1.inOut");
-
+  Chat.rise(tl, rows, 7.55, 0.08);
+  Chat.stream(tl, md, 7.7, 0.65);
+  const p1 = Chat.fit(K, qm, md, S);
+  F.move(tl, K, p0, p1, 7.25, 0.6, "power3.out");
   // 결정적인 한 번: 저장
   const cur = F.cursor(1.7);
-  const pSave = F.stagePoint(K, save, kPlace);
-  cur.path(tl, { x: pSave.x + 220, y: pSave.y + 170 }, { x: pSave.x + 6, y: pSave.y + 6 }, 7.85, 0.6);
+  const pSave = F.stagePoint(K, save, p1);
+  cur.path(tl, { x: pSave.x + 220, y: pSave.y + 170 }, { x: pSave.x + 6, y: pSave.y + 6 }, 7.9, 0.55);
   cur.click(tl, 8.5, save);
   tl.set(actions, { display: "none" }, 8.62);
   tl.set(done, { display: "" }, 8.62);
   tl.fromTo(done, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out", immediateRender: false }, 8.62);
   cur.out(tl, 8.9);
+  // 저장 뒤 카드로 천천히 다가간다
+  F.move(tl, K, p1, Chat.fit(K, qm, md, S, 50), 8.9, DURATION - 8.9, "power1.inOut");
 
   tl.set({}, {}, DURATION);
 })();
