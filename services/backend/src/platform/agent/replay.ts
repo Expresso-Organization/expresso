@@ -103,9 +103,13 @@ export class ReplayDiverged extends Error {
   constructor(readonly tool: string, reason: string) { super(`replay diverged at ${tool}: ${reason}`); }
 }
 
-/** 글은 조각내 흘리고, 도구는 「실행 중」이 눈에 보일 만큼 둔 뒤 부른다. */
+/**
+ * 글은 조각내 흘리고, 도구는 「실행 중」이 눈에 보일 만큼 둔 뒤 부른다.
+ * 2026-11-30 로컬 실측(sonnet · 도구 1회 · 답변 150자): 모델 실행 18.3초, 그 가운데 첫 글자까지 10.4초.
+ * 재생은 글 덩어리 하나를 길어도 4초 안에 내보낸다 — 초당 160자로, 화면이 답을 받아 그리는 모습은 남긴다.
+ */
 export interface AgentReplayPace { text: ReplayPace; toolMs: number }
-export const AGENT_PACE: AgentReplayPace = { text: { chunk: 8, stepMs: 20, maxMs: 2_500 }, toolMs: 500 };
+export const AGENT_PACE: AgentReplayPace = { text: { chunk: 4, stepMs: 25, maxMs: 4_000 }, toolMs: 700 };
 
 export interface TapePlayer {
   /** 지금 실행의 프롬프트. 녹화 때의 프롬프트와 견주어 id를 맞춘다. */
