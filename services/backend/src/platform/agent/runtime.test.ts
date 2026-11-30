@@ -1,3 +1,4 @@
+import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 const sdk = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@anthropic-ai/claude-agent-sdk", () => sdk);
@@ -19,6 +20,25 @@ async function connectTools(overrides: Partial<AgentInput> = {}) {
   return { client, emit };
 }
 const base = () => ({ userId: "00000000-0000-4000-8000-0000000000aa", records: { list: vi.fn(async () => ({ categories: [], records: [] })), read: vi.fn(async () => []) }, review: vi.fn(), saveRecord: vi.fn(), readLink: vi.fn(), recordCategories: [], askForm: vi.fn(), jobGoal: null, goalDraft: vi.fn(), gapReview: vi.fn(), planDraft: vi.fn(), replanDraft: vi.fn(), readPlan: vi.fn(), propose: vi.fn(), page: { read: vi.fn(), edit: vi.fn() }, askChoice: vi.fn(), memory: null, updateMemory: vi.fn(), makeCommitment: vi.fn(), updateCommitment: vi.fn(), goalDemand: vi.fn(), recordDiagnosis: vi.fn(), appendToRecord: vi.fn(), searchJobs: vi.fn(), searchActivities: vi.fn(), brews: [], startBrew: vi.fn(), startFreeBrew: vi.fn(), importPosting: vi.fn(), saveInterviewAnswer: vi.fn(), readRepository: vi.fn(), attachWorkMaterials: vi.fn(), proposeDesign: vi.fn(), reviseDesign: vi.fn(), portfolioNow: vi.fn(async () => null), suggestPortfolio: vi.fn() });
+/** Messages API 스트림 한 번. 이벤트를 흘리고 `finalMessage()`로 메시지를 돌려준다. */
+type Turn = { events: unknown[]; message: { content: unknown[]; stop_reason: string; usage?: Partial<Anthropic.Usage> } };
+/** 차례대로 턴을 돌려주는 가짜 클라이언트. 호출마다 그때의 요청(메시지 배열 사본)을 남긴다. */
+function fakeApi(turns: Turn[]) {
+  const calls: { params: Anthropic.MessageStreamParams; messages: Anthropic.MessageParam[] }[] = [];
+  const keys: string[] = [];
+  const stream = vi.fn((params: Anthropic.MessageStreamParams) => {
+    calls.push({ params, messages: structuredClone(params.messages) });
+    const turn = turns.shift();
+    if (!turn) throw new Error("no scripted turn");
+    const usage = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 100, cache_creation_input_tokens: 5, ...turn.message.usage };
+    return { async *[Symbol.asyncIterator]() { yield* turn.events; }, finalMessage: async () => ({ ...turn.message, usage }) };
+  });
+  const client = (apiKey: string) => { keys.push(apiKey); return { messages: { stream } } as unknown as Anthropic; };
+  return { client, calls, keys, stream };
+}
+const text = (value: string): Turn => ({ events: [{ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: value } }], message: { content: [{ type: "text", text: value }], stop_reason: "end_turn" } });
+const toolCall = (id: string, name: string, input: unknown): Turn => ({ events: [{ type: "content_block_start", index: 0, content_block: { type: "tool_use", id, name, input: {} } }], message: { content: [{ type: "tool_use", id, name, input }], stop_reason: "tool_use" } });
+const personalKey = "sk-ant-test-personal-key-value";
 describe("Claude 채팅 실행 어댑터", () => {
   it("자연어 디자인 전환 도구가 제품 서비스의 결과를 카드로 전달한다", async () => {
     const brewId = "00000000-0000-4000-8000-000000000001";
@@ -73,17 +93,86 @@ describe("Claude 채팅 실행 어댑터", () => {
     await expect(new ClaudeAgentRuntime().run({ messages: [], context: [], signal: controller.signal, emit: vi.fn(), ...base() })).rejects.toThrow("cancelled");
     expect(stopped).toBe(true);
   });
-  it("개인 키는 서버 인증 환경과 분리하고 모델은 Sonnet으로 고정한다", async () => {
-    sdk.query.mockReturnValue((async function* () { yield { type: "result", is_error: false }; })());
-    await new ClaudeAgentRuntime("opus").run({ apiKey: "sk-ant-test-personal-key-value", messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
-    const options = sdk.query.mock.lastCall![0].options;
-    expect(options.model).toBe("sonnet");
-    expect(options.env.ANTHROPIC_API_KEY).toBe("sk-ant-test-personal-key-value");
-    expect(options.env.HOME).toContain("expresso-agent-");
-    expect(options.env.CLAUDE_CONFIG_DIR).toBe(options.env.HOME);
-    expect(options.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
-    expect(options.env.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
-    expect(sdk.query.mock.lastCall![0].prompt).not.toContain("sk-ant-");
+  it("키가 있으면 SDK를 띄우지 않고 Messages API로 돌며, 같은 지침 · 프롬프트 · 도구를 넘긴다", async () => {
+    const api = fakeApi([text("안녕하세요")]);
+    const events: AgentEvent[] = [];
+    const sdkCalls = sdk.query.mock.calls.length;
+    await new ClaudeAgentRuntime("opus", undefined, { client: api.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit: async event => { events.push(event); }, ...base() });
+    expect(sdk.query.mock.calls.length).toBe(sdkCalls);
+    expect(api.keys).toEqual([personalKey]);
+    expect(events).toEqual([{ type: "text", text: "안녕하세요" }]);
+    const { params, messages } = api.calls[0]!;
+    expect(params).toMatchObject({ model: "claude-sonnet-5", thinking: { type: "adaptive" } });
+    expect((params.system as Anthropic.TextBlockParam[])[0]).toMatchObject({ cache_control: { type: "ephemeral" } });
+    expect((params.system as Anthropic.TextBlockParam[])[0]!.text).toContain("도구를 부르기 전에 무엇을 하겠다거나");
+    const tools = params.tools as Anthropic.Tool[];
+    expect(tools.map(tool => `mcp__expresso__${tool.name}`).sort()).toEqual([...AGENT_ALLOWED_TOOLS].sort());
+    expect(tools.every(tool => tool.input_schema.type === "object")).toBe(true);
+    expect(messages).toHaveLength(1);
+    expect(JSON.parse(messages[0]!.content as string)).toMatchObject({ conversation: [], memory: null });
+    expect(messages[0]!.content).not.toContain("sk-ant-");
+  });
+  it("서버 키가 있으면 서버 인증 대화도 Messages API로 돈다", async () => {
+    const api = fakeApi([text("네")]);
+    const sdkCalls = sdk.query.mock.calls.length;
+    await new ClaudeAgentRuntime(undefined, undefined, { apiKey: "sk-ant-test-server-key", model: "claude-sonnet-5", client: api.client }).run({ messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
+    expect(sdk.query.mock.calls.length).toBe(sdkCalls);
+    expect(api.keys).toEqual(["sk-ant-test-server-key"]);
+  });
+  it("API 경로의 도구 호출은 처리기를 거쳐 실행 중 → 완료로 잇고, 결과를 다음 호출에 붙인다", async () => {
+    const api = fakeApi([toolCall("toolu_a", "list_career_records", {}), text("기록이 없습니다.")]);
+    const list = vi.fn(async () => ({ categories: [], records: [] }));
+    const emit = vi.fn(async (_event: AgentEvent) => undefined);
+    await new ClaudeAgentRuntime(undefined, undefined, { client: api.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit, ...base(), records: { list, read: vi.fn(async () => []) } });
+    expect(list).toHaveBeenCalledTimes(1);
+    const tools = emit.mock.calls.map(([event]) => event).filter(event => event.type === "tool").map(event => event.tool);
+    expect(tools.map(tool => [tool.name, tool.status])).toEqual([["기록 목록 확인", "running"], ["기록 목록 확인", "complete"]]);
+    expect(new Set(tools.map(tool => tool.id)).size).toBe(1);
+    const second = api.calls[1]!.messages;
+    expect(second[1]).toEqual({ role: "assistant", content: [{ type: "tool_use", id: "toolu_a", name: "list_career_records", input: {} }] });
+    expect(second[2]).toMatchObject({ role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_a" }] });
+    expect((second[2]!.content as Anthropic.ToolResultBlockParam[])[0]!.is_error).toBeUndefined();
+    expect(emit.mock.calls.filter(([event]) => event.type === "text").map(([event]) => event.type === "text" && event.text)).toEqual(["기록이 없습니다."]);
+  });
+  it("API 경로에서 처리기까지 오지 못한 도구 호출은 실패로 닫고 오류 결과를 돌려준다", async () => {
+    const api = fakeApi([toolCall("toolu_b", "record_requirement_review", { wrong: true }), text("다시 하겠습니다.")]);
+    const emit = vi.fn(async (_event: AgentEvent) => undefined);
+    await new ClaudeAgentRuntime(undefined, undefined, { client: api.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit, ...base() });
+    expect(emit.mock.calls.filter(([event]) => event.type === "tool").map(([event]) => event.type === "tool" && [event.tool.name, event.tool.status, event.tool.summary])).toEqual([["요건 대조", "running", "요건마다 근거를 찾고 있습니다."], ["요건 대조", "failed", "도구 입력이 맞지 않아 다시 씁니다."]]);
+    expect((api.calls[1]!.messages[2]!.content as Anthropic.ToolResultBlockParam[])[0]!.is_error).toBe(true);
+  });
+  it("API 경로에서 부품을 내면 모델을 더 부르지 않는다", async () => {
+    const part = { kind: "choice" as const, partId: "00000000-0000-4000-8000-000000000010", prompt: "주당 몇 시간을 쓸 수 있나요?", multiple: false, options: [{ id: "o1", label: "5시간" }, { id: "o2", label: "10시간" }], answer: null };
+    const api = fakeApi([toolCall("toolu_c", "ask_choice", { prompt: part.prompt, multiple: false, options: [{ label: "5시간" }, { label: "10시간" }] }), text("기다리겠습니다.")]);
+    await new ClaudeAgentRuntime(undefined, undefined, { client: api.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base(), askChoice: vi.fn(async () => part) });
+    expect(api.stream).toHaveBeenCalledTimes(1);
+  });
+  it("API 경로에서 잘린 출력 · 거절은 도구를 실행하지 않고 실패하며, 모델 호출은 8번까지다", async () => {
+    const list = vi.fn(async () => ({ categories: [], records: [] }));
+    const cut = fakeApi([{ ...toolCall("toolu_d", "list_career_records", {}), message: { content: [{ type: "tool_use", id: "toolu_d", name: "list_career_records", input: {} }], stop_reason: "max_tokens" } }]);
+    await expect(new ClaudeAgentRuntime(undefined, undefined, { client: cut.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base(), records: { list, read: vi.fn(async () => []) } })).rejects.toThrow("agent execution failed");
+    expect(list).not.toHaveBeenCalled();
+    const loop = fakeApi(Array.from({ length: 9 }, (_, index) => toolCall(`toolu_${index}`, "list_career_records", {})));
+    await expect(new ClaudeAgentRuntime(undefined, undefined, { client: loop.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() })).rejects.toThrow("agent execution failed");
+    expect(loop.stream).toHaveBeenCalledTimes(8);
+  });
+  it("API 경로의 사용량은 호출을 합쳐 서버 키 실행만 남긴다", async () => {
+    const record = vi.fn(async (_event: AiUsageEvent) => undefined);
+    const server = fakeApi([toolCall("toolu_e", "list_career_records", {}), text("끝")]);
+    await new ClaudeAgentRuntime(undefined, { record }, { apiKey: "sk-ant-test-server-key", client: server.client }).run({ messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0]![0]).toMatchObject({ userId: "00000000-0000-4000-8000-0000000000aa", contract: "agent_chat", model: "claude-sonnet-5", inputTokens: 20, outputTokens: 40, cacheReadTokens: 200, cacheCreationTokens: 10, costUsd: null });
+    const personal = fakeApi([text("끝")]);
+    await new ClaudeAgentRuntime(undefined, { record }, { apiKey: "sk-ant-test-server-key", client: personal.client }).run({ apiKey: personalKey, messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
+    expect(personal.keys).toEqual([personalKey]);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+  it("API 경로는 중단 신호로 스트림 요청을 끊고 cancelled로 끝난다", async () => {
+    const controller = new AbortController();
+    let signal: AbortSignal | undefined;
+    const client = () => ({ messages: { stream: (_params: unknown, options: { signal: AbortSignal }) => { signal = options.signal; return { async *[Symbol.asyncIterator]() { controller.abort(); yield { type: "message_start" }; }, finalMessage: async () => ({}) }; } } }) as unknown as Anthropic;
+    await expect(new ClaudeAgentRuntime(undefined, undefined, { client }).run({ apiKey: personalKey, messages: [], context: [], signal: controller.signal, emit: vi.fn(), ...base() })).rejects.toThrow("cancelled");
+    expect(signal?.aborted).toBe(true);
   });
 
   it("모든 도구가 입력 스키마와 함께 MCP 도구 목록에 실린다", async () => {
@@ -577,12 +666,6 @@ describe("Claude 채팅 실행 어댑터", () => {
       { userId: "00000000-0000-4000-8000-0000000000aa", contract: "agent_chat", model: "claude-sonnet-5", inputTokens: 12, outputTokens: 900, cacheReadTokens: 3_000, cacheCreationTokens: 4_000, costUsd: 0.05, durationMs: 4_200 },
       { userId: "00000000-0000-4000-8000-0000000000aa", contract: "agent_chat", model: "claude-haiku-5-5", inputTokens: 10, outputTokens: 20, cacheReadTokens: 0, cacheCreationTokens: 0, costUsd: 0.001, durationMs: 0 },
     ]);
-  });
-  it("개인 키로 돈 실행은 사용량을 남기지 않는다", async () => {
-    sdk.query.mockReturnValue((async function* () { yield { type: "result", is_error: false, duration_ms: 10, modelUsage: { "claude-sonnet-5": { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0 } } }; })());
-    const record = vi.fn(async (_event: AiUsageEvent) => undefined);
-    await new ClaudeAgentRuntime(undefined, { record }).run({ apiKey: "sk-ant-test-personal-key-value", messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
-    expect(record).not.toHaveBeenCalled();
   });
   it("실패한 실행은 사용량을 남기지 않는다", async () => {
     sdk.query.mockReturnValue((async function* () { yield { type: "result", is_error: true, duration_ms: 10, modelUsage: { "claude-sonnet-5": { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0 } } }; })());

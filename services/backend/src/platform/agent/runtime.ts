@@ -1,7 +1,7 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { query, type ModelUsage } from "@anthropic-ai/claude-agent-sdk";
+import Anthropic from "@anthropic-ai/sdk";
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { CLI_IDENTITY_ENV } from "../ai/claude-code.js";
@@ -273,7 +273,8 @@ const TOOL_LABELS: Record<ToolName, { name: string; pending: string }> = {
   read_link: { name: "링크 읽기", pending: "링크를 열어 읽고 있습니다." },
   suggest_portfolio: { name: "포트폴리오 제안", pending: "기록과 포트폴리오를 확인하고 있습니다." },
 };
-const toolName = (qualified: string) => TOOL_NAMES.find(name => `mcp__expresso__${name}` === qualified);
+/** SDK 경로는 MCP 도구 이름에 `mcp__expresso__`를 붙이고, API 경로는 붙이지 않은 이름을 그대로 쓴다. */
+const toolName = (qualified: string) => TOOL_NAMES.find(name => qualified === name || qualified === `mcp__expresso__${name}`);
 /** Claude Code가 tools/call에 실어 보내는 tool_use 블록 id. 스트림의 블록 시작과 처리기를 잇는다. */
 const toolUseId = (extra: { _meta?: Record<string, unknown> | undefined }) => { const value = extra._meta?.["claudecode/toolUseId"]; return typeof value === "string" ? value : undefined; };
 type ToolReply = { content: { type: "text"; text: string }[]; isError?: true };
@@ -286,8 +287,22 @@ type ToolFailure = { rejected?: { summary: string; text: string }; failed?: { su
 /** NOTE(agent-chat-framework): 62f5587의 lib/agent/bridge.ts 이벤트 매핑을 제품 계약으로 변환합니다.
  * 원시 파일 경로·도구 인자·추론은 노출하지 않고 텍스트와 승인 가능한 도메인 결과만 전송합니다.
  */
+/**
+ * 키가 있을 때 Messages API를 직접 부르는 데 쓰는 값.
+ *
+ * `apiKey`는 서버 인증 대화에 쓰는 서비스 키다(개인 키는 실행마다 `AgentInput.apiKey`로 온다).
+ * `model`은 Agent SDK가 별칭 `sonnet`으로 고르던 모델과 같은 ID다(2026-12-01 실측: `claude-sonnet-5`).
+ * `client`는 테스트가 가짜 클라이언트를 넣는 자리다.
+ */
+export interface AgentApiOptions { apiKey?: string | undefined; model?: string | undefined; client?: (apiKey: string) => Anthropic }
+const AGENT_API_MODEL = "claude-sonnet-5";
+/** 실행 한 번에서 모델을 부르는 횟수의 상한. Agent SDK 경로의 `maxTurns`와 같다. */
+const AGENT_MAX_MODEL_CALLS = 8;
+/** 도구 처리기 한 번을 기다리는 상한. 서비스가 실행 전체를 10분에 끊으므로 그보다 길게 두지 않는다. */
+const AGENT_TOOL_TIMEOUT_MS = 600_000;
+
 export class ClaudeAgentRuntime implements AgentRuntime {
-  constructor(_model?: string, private readonly usage?: AiUsageSink) {}
+  constructor(_model?: string, private readonly usage?: AiUsageSink, private readonly api: AgentApiOptions = {}) {}
   async run(input: AgentInput): Promise<void> {
     const abortController = new AbortController();
     const cancel = () => abortController.abort();
@@ -513,20 +528,48 @@ export class ClaudeAgentRuntime implements AgentRuntime {
       asked = true;
       return { summary: part.prompt.slice(0, 8_000), detail: { ui: part }, reply: reply({ shown: true, options: part.options.map(option => option.label), note: "제안이 화면에 떴습니다. 본문에 더 쓰지 말고 여기서 끝내십시오." }) };
     }, recheck("지금은 권할 때가 아닙니다.", "제안을 내지 않았습니다. 아래 사유를 따르십시오.")));
-    const isolatedHome = input.apiKey ? await mkdtemp(join(tmpdir(), "expresso-agent-")) : null;
-    try {
-      const messages = query({ prompt: JSON.stringify({ conversation: conversationForModel(input.messages), ...(input.event ? { event: input.event } : {}), jobGoal: input.jobGoal, searchState: input.searchState, brews: input.brews, memory: input.memory, recordCategories: input.recordCategories, context: input.context }), options: {
+    const prompt = JSON.stringify({ conversation: conversationForModel(input.messages), ...(input.event ? { event: input.event } : {}), jobGoal: input.jobGoal, searchState: input.searchState, brews: input.brews, memory: input.memory, recordCategories: input.recordCategories, context: input.context });
+    const systemPrompt = `${SYSTEM_PROMPT}\n${USABILITY_PROMPT}`;
+    // 이번 실행에서 글을 내보낸 적이 있는가, 다음 글 앞에 빈 줄을 넣을 차례인가.
+    let written = false; let separate = false;
+    /** 모델 스트림 이벤트 하나를 화면 이벤트로 바꾼다. 두 경로가 같은 이벤트(Messages API 스트림 이벤트, SDK는 베타 타입)를 넘긴다. */
+    const onStreamEvent = async (event: Anthropic.RawMessageStreamEvent | Anthropic.Beta.Messages.BetaRawMessageStreamEvent) => {
+      if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
+        const tool = toolName(event.content_block.name);
+        if (tool) await start(tool, event.content_block.id);
+      }
+      // 글 덩어리가 새로 시작되면 앞서 내보낸 글과 띄운다. 도구를 부르기 전에 한 말과 마지막 답변이 붙어 「…저장하겠습니다.고른마켓…」이 되던 것을 막는다.
+      if (event.type === "content_block_start" && event.content_block.type === "text") separate = written;
+      if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
+        if (separate) { separate = false; await input.emit({ type: "text", text: "\n\n" }); }
+        written = true;
+        await input.emit({ type: "text", text: event.delta.text });
+      }
+    };
+    /** 처리기가 닫지 않은 블록 — 입력이 스키마에 맞지 않아 처리기까지 오지 못했다. 모델은 고쳐 다시 부른다. */
+    const failUnhandled = async (useId: string) => {
+      const row = open.get(useId);
+      if (!row) return;
+      close(useId);
+      await input.emit({ type: "tool", tool: { ...row, status: "failed", summary: "도구 입력이 맞지 않아 다시 씁니다." } });
+    };
+
+    /**
+     * 키 없이 로그인된 Claude Code로 돈다(로컬 개발의 구독 경로). 메시지마다 CLI 프로세스를 새로 띄운다.
+     * 키가 있는 실행은 이 경로로 오지 않는다 — 프로세스 기동과 CLI 준비가 첫 글자를 약 0.8초 늦춘다
+     * (2026-12-01 실측, `test/load/agent-latency.test.ts`).
+     */
+    const viaSdk = async () => {
+      const messages = query({ prompt, options: {
         model: "sonnet",
         // 구독 경로도 git 사용자 이름을 컨텍스트에 싣지 않는다(`CLI_IDENTITY_ENV`).
-        env: isolatedHome ? { PATH: process.env.PATH, HOME: isolatedHome, CLAUDE_CONFIG_DIR: isolatedHome, ANTHROPIC_API_KEY: input.apiKey, ...CLI_IDENTITY_ENV } : { ...process.env, ...CLI_IDENTITY_ENV }, abortController, persistSession: false, includePartialMessages: true, maxTurns: 8, maxBudgetUsd: 1,
+        env: { ...process.env, ...CLI_IDENTITY_ENV }, abortController, persistSession: false, includePartialMessages: true, maxTurns: AGENT_MAX_MODEL_CALLS, maxBudgetUsd: 1,
         tools: [], mcpServers: { expresso: { type: "sdk", name: "expresso", instance: server } }, allowedTools: AGENT_ALLOWED_TOOLS, permissionMode: "dontAsk", settingSources: [], strictMcpConfig: true,
         // 부품을 내면 실행을 거기서 끝낸다. 답은 사용자가 화면에서 고르므로 모델을 한 번 더 부를 일이 없다 —
         // 더 부르면 그 호출의 토큰(실측: 캐시 읽기 약 2만)이 들고, 답을 기다린다는 군말이 본문에 붙는다.
         hooks: { PostToolUse: ["mcp__expresso__ask_choice", "mcp__expresso__ask_form", "mcp__expresso__suggest_portfolio"].map(matcher => ({ matcher, hooks: [async () => asked ? { continue: false, stopReason: "사용자의 답을 기다립니다." } : {}] })) },
-        systemPrompt: `${SYSTEM_PROMPT}\n${USABILITY_PROMPT}`,
+        systemPrompt,
       } });
-      // 이번 실행에서 글을 내보낸 적이 있는가, 다음 글 앞에 빈 줄을 넣을 차례인가.
-      let written = false; let separate = false;
       for await (const message of messages) {
         if (input.signal.aborted) throw new Error("cancelled");
         // 도구가 하나라도 빠진 채 시작하면 모델이 도구 호출을 글로 흉내 낸다. 그 답을 내보내지 않고 실패로 끝낸다.
@@ -534,32 +577,89 @@ export class ClaudeAgentRuntime implements AgentRuntime {
           const missing = AGENT_ALLOWED_TOOLS.filter(name => !message.tools.includes(name));
           if (missing.length) { cancel(); throw new Error(`agent tools unavailable: ${missing.join(", ")}`); }
         }
-        if (message.type === "stream_event" && message.event.type === "content_block_start" && message.event.content_block.type === "tool_use") {
-          const tool = toolName(message.event.content_block.name);
-          if (tool) await start(tool, message.event.content_block.id);
-        }
-        // 처리기가 닫지 않은 블록 — 입력이 스키마에 맞지 않아 처리기까지 오지 못했다. 모델은 고쳐 다시 부른다.
-        if (message.type === "user" && Array.isArray(message.message.content)) for (const block of message.message.content) {
-          const row = block.type === "tool_result" ? open.get(block.tool_use_id) : undefined;
-          if (!row || block.type !== "tool_result") continue;
-          close(block.tool_use_id);
-          await input.emit({ type: "tool", tool: { ...row, status: "failed", summary: "도구 입력이 맞지 않아 다시 씁니다." } });
-        }
-        // 글 덩어리가 새로 시작되면 앞서 내보낸 글과 띄운다. 도구를 부르기 전에 한 말과 마지막 답변이 붙어 「…저장하겠습니다.고른마켓…」이 되던 것을 막는다.
-        if (message.type === "stream_event" && message.event.type === "content_block_start" && message.event.content_block.type === "text") separate = written;
-        if (message.type === "stream_event" && message.event.type === "content_block_delta" && message.event.delta.type === "text_delta" && message.event.delta.text) {
-          if (separate) { separate = false; await input.emit({ type: "text", text: "\n\n" }); }
-          written = true;
-          await input.emit({ type: "text", text: message.event.delta.text });
-        }
+        if (message.type === "stream_event") await onStreamEvent(message.event);
+        if (message.type === "user" && Array.isArray(message.message.content)) for (const block of message.message.content) if (block.type === "tool_result") await failUnhandled(block.tool_use_id);
         // 부품을 내고 멈춘 실행은 오류가 아니다. SDK가 멈춘 결과를 어떤 모양으로 내든 성공으로 닫는다.
         if (message.type === "result" && message.is_error && !asked) throw new Error("agent execution failed");
-        // 개인 키로 돈 실행은 그 키의 계정이 비용을 낸다. 이번 달 크레딧 장부에 적지 않는다 — 적으면 내 키로 한 대화가 지면 생성의 한도를 깎는다.
-        if (message.type === "result" && this.usage && !input.apiKey) recordAgentUsage(this.usage, input.userId, message.modelUsage ?? {}, message.duration_ms ?? 0);
+        if (message.type === "result" && this.usage) recordAgentUsage(this.usage, input.userId, message.modelUsage ?? {}, message.duration_ms ?? 0);
       }
+    };
+
+    /**
+     * 키가 있으면 Messages API를 직접 부른다. 도구는 같은 MCP 서버를 이 프로세스 안에서 붙여 처리한다 —
+     * 도구 정의 · 처리기 · 작업 흔적은 SDK 경로와 같고, 프로세스와 CLI가 빠진다.
+     * SDK가 해 주던 일(부품 뒤 멈춤, 턴 상한, 입력 검증 실패 닫기)은 이 루프가 한다.
+     */
+    const viaApi = async (apiKey: string) => {
+      const anthropic = this.api.client?.(apiKey) ?? new Anthropic({ apiKey });
+      const model = this.api.model ?? AGENT_API_MODEL;
+      const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+      await server.connect(serverSide);
+      const client = new Client({ name: "expresso-agent", version: "1.0.0" });
+      await client.connect(clientSide);
+      try {
+        const listed = await client.listTools();
+        // SDK 경로의 init 검사와 같다. 빠진 도구가 있으면 모델을 부르기 전에 실패한다.
+        const missing = TOOL_NAMES.filter(name => !listed.tools.some(tool => tool.name === name));
+        if (missing.length) throw new Error(`agent tools unavailable: ${missing.map(name => `mcp__expresso__${name}`).join(", ")}`);
+        const tools: Anthropic.Tool[] = listed.tools.map(tool => ({ name: tool.name, description: tool.description ?? "", input_schema: tool.inputSchema as Anthropic.Tool.InputSchema }));
+        // 도구 → 시스템 순으로 그려지므로 시스템 끝 한 곳에 캐시를 걸면 둘 다 들어간다.
+        const system: Anthropic.TextBlockParam[] = [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }];
+        const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
+        const usage = { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: null };
+        const startedAt = Date.now();
+        for (let call = 0; ; call++) {
+          if (call >= AGENT_MAX_MODEL_CALLS) throw new Error("agent execution failed");
+          let message: Anthropic.Message;
+          try {
+            const stream = anthropic.messages.stream({ model, max_tokens: 32_000, thinking: { type: "adaptive" }, system, tools, messages }, { signal: abortController.signal });
+            for await (const event of stream) {
+              if (input.signal.aborted) throw new Error("cancelled");
+              await onStreamEvent(event);
+            }
+            message = await stream.finalMessage();
+          } catch (error) {
+            if (input.signal.aborted) throw new Error("cancelled");
+            if (error instanceof Anthropic.APIError || error instanceof Anthropic.APIUserAbortError) throw new Error("agent execution failed", { cause: error });
+            throw error;
+          }
+          usage.inputTokens += message.usage.input_tokens; usage.outputTokens += message.usage.output_tokens;
+          usage.cacheReadInputTokens += message.usage.cache_read_input_tokens ?? 0; usage.cacheCreationInputTokens += message.usage.cache_creation_input_tokens ?? 0;
+          if (message.stop_reason === "end_turn" || message.stop_reason === "stop_sequence") break;
+          // 잘린 출력(max_tokens) · 거절(refusal)의 도구 호출은 입력이 끊겼을 수 있다. 실행하지 않고 실패로 끝낸다.
+          if (message.stop_reason !== "tool_use") throw new Error("agent execution failed");
+          messages.push({ role: "assistant", content: message.content });
+          const results: Anthropic.ToolResultBlockParam[] = [];
+          for (const use of message.content) {
+            if (use.type !== "tool_use") continue;
+            let text: string; let failed = false;
+            try {
+              // `claudecode/toolUseId`는 Agent SDK가 도구 호출에 싣는 자리다. `step`이 이 값으로 실행 중 행을 잇는다.
+              const result = await client.callTool({ name: use.name, arguments: use.input as Record<string, unknown>, _meta: { "claudecode/toolUseId": use.id } }, undefined, { signal: abortController.signal, timeout: AGENT_TOOL_TIMEOUT_MS });
+              text = (result.content as { type: string; text?: string }[]).filter(part => part.type === "text").map(part => part.text ?? "").join("\n");
+              failed = result.isError === true;
+            } catch (error) {
+              if (input.signal.aborted) throw new Error("cancelled");
+              text = error instanceof Error ? error.message : String(error); failed = true;
+            }
+            await failUnhandled(use.id);
+            results.push({ type: "tool_result", tool_use_id: use.id, content: text, ...(failed ? { is_error: true } : {}) });
+          }
+          messages.push({ role: "user", content: results });
+          // 부품을 냈으면 모델을 더 부르지 않는다(SDK 경로의 PostToolUse 훅과 같다).
+          if (asked) break;
+        }
+        // 개인 키로 돈 실행은 그 키의 계정이 비용을 낸다. 이번 달 크레딧 장부에 적지 않는다 — 적으면 내 키로 한 대화가 지면 생성의 한도를 깎는다.
+        if (this.usage && !input.apiKey) recordAgentUsage(this.usage, input.userId, { [model]: usage }, Date.now() - startedAt);
+      } finally { await client.close(); }
+    };
+
+    const apiKey = input.apiKey ?? this.api.apiKey;
+    try {
+      if (apiKey) await viaApi(apiKey); else await viaSdk();
       // 끝까지 결과가 오지 않은 블록이 실행 중으로 남지 않게 닫는다. 실패한 실행은 서비스가 닫는다.
       for (const row of open.values()) await input.emit({ type: "tool", tool: { ...row, status: "failed", summary: "실행하지 못했습니다." } });
-    } finally { input.signal.removeEventListener("abort", cancel); if (isolatedHome) await rm(isolatedHome, { recursive: true, force: true }); }
+    } finally { input.signal.removeEventListener("abort", cancel); }
   }
 }
 
@@ -568,10 +668,12 @@ export class ClaudeAgentRuntime implements AgentRuntime {
  *
  * 에이전트는 `AiClient`를 지나지 않아 `MeteredAiClient`가 보지 못한다. 결과 메시지의
  * `modelUsage`가 보조 호출까지 포함한 모델별 합계다(SDK 문서: "The correct field for
- * token/cost accounting"). 걸린 시간은 실행 전체 하나뿐이라 출력이 가장 많은 모델에 붙인다.
+ * token/cost accounting"). API 경로는 호출들의 합계를 같은 모양으로 넘기고, `anthropic.ts`처럼 비용은
+ * 비워 둔다(크레딧은 토큰으로 센다 — `entitlements/public.ts`). 걸린 시간은 실행 전체 하나뿐이라 출력이 가장 많은 모델에 붙인다.
  * 실패한 실행은 남기지 않는다 — 실패 결과는 위에서 먼저 던진다.
  */
-function recordAgentUsage(sink: AiUsageSink, userId: string, modelUsage: Record<string, ModelUsage>, durationMs: number) {
+interface AgentModelUsage { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number; costUSD: number | null }
+function recordAgentUsage(sink: AiUsageSink, userId: string, modelUsage: Record<string, AgentModelUsage>, durationMs: number) {
   const rows = Object.entries(modelUsage).sort(([, left], [, right]) => right.outputTokens - left.outputTokens);
   rows.forEach(([model, row], index) => recordAiUsage(sink, {
     userId,
