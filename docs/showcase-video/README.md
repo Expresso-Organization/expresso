@@ -66,4 +66,4 @@ python3 $SKILL/scripts/render.py final beat-sheet.json --out out/expresso-showca
 `audio/credits.json`과 `out/CREDITS.md`가 출처입니다.
 
 - 음악: 「Inspiring Ambient Motivation」 Soundrider/Dope, CC BY 3.0 — 크레딧 표기가 필요합니다. https://www.jamendo.com/track/1670558
-- 효과음: Freesound CC0 세 개(클릭 둘, 스와이프 하나).
+- 효과음: Freesound CC0 네 개(클릭 둘, 스와이프 하나, 끝 화면 「Expresso 2.0」이 자리 잡는 박의 임팩트 하나). 음악은 임팩트부터 2.2초 동안 줄어듭니다.

@@ -8,6 +8,8 @@
   file: `audio/sfx/click-ui.mp3`, attribution required: no
 - **Swipe Whoosh** by Freesound — CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) — https://freesound.org/s/60007/  
   file: `audio/sfx/swipe.mp3`, attribution required: no
+- **Soft Cinematic Impact** by Rizzard — CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) — https://freesound.org/people/Rizzard/sounds/560156  
+  file: `audio/sfx/impact-soft.mp3`, attribution required: no
 
 ## Paste into the video description
 

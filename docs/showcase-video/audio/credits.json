@@ -39,5 +39,15 @@
   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "page": "https://freesound.org/s/60007/",
   "attribution_required": false
+ },
+ {
+  "file": "audio/sfx/impact-soft.mp3",
+  "title": "Soft Cinematic Impact",
+  "creator": "Rizzard",
+  "license": "cc0",
+  "license_version": "1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "page": "https://freesound.org/people/Rizzard/sounds/560156",
+  "attribution_required": false
  }
 ]
