@@ -34,3 +34,5 @@
 | [20261130-2230-ai-response-replay](sessions/20261130-2230-ai-response-replay/session.md) | 최종 발표 시연용 같은 입력 AI 응답 재생 | 완료됨 | 100% |
 
 | [20261201-0000-demo-guide-overlay](sessions/20261201-0000-demo-guide-overlay/session.md) | 최종 발표용 시연 안내 오버레이 | 완료됨 | 100% |
+
+| [20261201-0310-agent-chat-messages-api](sessions/20261201-0310-agent-chat-messages-api/session.md) | AI 대화 응답 속도 — Messages API 직접 호출 | 완료됨 | 100% |

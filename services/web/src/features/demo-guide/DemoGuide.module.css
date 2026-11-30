@@ -1,73 +1,60 @@
-/* 시연 안내 오버레이. 화면 전체를 덮지만 포인터는 받지 않는다 — 발표자는 그 아래 실제 단추를 누른다. */
+/*
+ * 시연 안내 오버레이. 화면 전체를 덮지만 포인터는 받지 않는다 — 발표자는 그 아래 실제 단추를 누른다.
+ * 화면에는 선도 칠도 더하지 않는다. 볼 곳은 마크가 그 곁에 앉는 것으로 알린다.
+ * 마크는 로고 그대로 가만히 있고, 자리를 옮길 때만 움직인다: 표준 감속 곡선(.4,0,.2,1)으로 날아가 내려앉는다.
+ * 떠 있기 · 기울기 · 두드리기 · 물결 · 김 같은 장식 움직임은 쓰지 않는다. 바뀌는 것은 커피 높이 하나다(타이핑 · 답 기다리기).
+ */
 .layer { position:fixed; inset:0; z-index:2147483000; pointer-events:none; transition:opacity .3s ease; }
 .layer[data-hidden] { opacity:0; }
 
-/* 비추기: 구멍 바깥을 큰 그림자로 어둡게 한다. 구멍 둘레에 크레마 선 한 줄. */
-.hole { position:fixed; left:50%; top:50%; width:0; height:0; border-radius:18px;
-  box-shadow:0 0 0 2px rgb(224 180 134 / 0), 0 0 0 200vmax rgb(24 16 11 / 0);
-  transition:box-shadow .55s ease; }
-.layer[data-dim="true"] .hole { box-shadow:0 0 0 2px rgb(224 180 134 / .9), 0 0 0 200vmax rgb(24 16 11 / .56); }
-
-/* 누를 곳의 물결. 마크가 두드리는 순간(46%)에 퍼진다. */
-.ripple { position:fixed; width:0; height:0; opacity:0; transition:opacity .2s ease; }
-.ripple[data-on="true"] { opacity:1; }
-.ripple span { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%; border:2.5px solid var(--ex-accent-soft); opacity:0; animation:ripple 1.4s cubic-bezier(.2,.7,.3,1) infinite; }
-.ripple span + span { animation-delay:.12s; border-width:1.5px; }
-@keyframes ripple { 0%, 44% { opacity:0; transform:scale(.5); } 47% { opacity:1; transform:scale(.6); } 100% { opacity:0; transform:scale(1.9); } }
-
-.trails span { position:fixed; border-radius:50%; background:var(--ex-accent-soft); }
-
-/* 마크. 위치 · 크기 · 기울기는 스크립트가 매 프레임 정한다. */
-.mark { position:fixed; left:0; top:0; width:0; height:0; will-change:transform; --gx:0; --gy:0; }
+/* 마크. 위치 · 크기 · 떠오름(--lift)은 스크립트가 매 프레임 정한다. */
+.mark { position:fixed; left:0; top:0; width:0; height:0; will-change:transform; --lift:0; }
+/* 누를 수 있는 단계에서만 마크가 포인터를 받는다. 숨겼을 때는 받지 않는다. */
+.mark[data-clickable] { pointer-events:auto; cursor:pointer; }
+.layer[data-hidden] .mark { pointer-events:none; }
+/* 쉬는 동안에는 끌어서 옮길 수 있다. 터치로 끌 때 화면이 스크롤되지 않게 한다. */
+.mark[data-draggable] { cursor:grab; touch-action:none; }
+.mark[data-dragging] { cursor:grabbing; }
 .stretch, .body { width:100%; height:100%; }
-.body { filter:drop-shadow(0 8px 14px rgb(42 26 16 / .28)); }
-/* 볼 곳 쪽으로 몸을 살짝 기울인다. */
-.svg { display:block; width:100%; height:100%; overflow:visible; rotate:calc(var(--gx) * 9deg); transition:rotate .35s ease; }
+/* 떠오를수록 그림자가 아래로 넓고 옅게 퍼진다. */
+.body { position:relative; filter:drop-shadow(0 calc(6px + var(--lift) * 12px) calc(12px + var(--lift) * 14px) rgb(42 26 16 / calc(.26 - var(--lift) * .08))); }
+/* 누를 수 있을 때 포인터를 올리거나 메뉴가 열리면 조금 커진다. */
+.svg { position:relative; display:block; width:100%; height:100%; overflow:visible; transition:scale .25s cubic-bezier(.4,0,.2,1); }
+.mark[data-clickable]:hover .svg, .mark[data-open] .svg { scale:1.04; }
+
+/* 시나리오 메뉴. 컵 가운데에서 화면 안쪽으로 부채꼴로 펼쳐진다. 화면에 칠은 하지 않는다 — 밖을 누르면 닫히는 투명한 판만 깐다. */
+.catcher { position:fixed; inset:0; pointer-events:auto; }
+.menu { position:fixed; width:0; height:0; }
+.item, .modes { position:absolute; left:0; top:0; transform:translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%));
+  animation:fan-in .38s cubic-bezier(.2,0,0,1) both; animation-delay:calc(var(--i) * 28ms); pointer-events:auto; }
+@keyframes fan-in { from { opacity:0; transform:translate(-50%, -50%) scale(.4); } }
+.item { display:flex; flex-direction:column; align-items:center; gap:7px; padding:0; border:0; background:none; cursor:pointer; font:inherit; }
+.itemIcon { display:grid; place-items:center; width:60px; height:60px; border-radius:50%; background:var(--ex-bg); color:var(--ex-accent-text);
+  border:1px solid var(--ex-border-soft); box-shadow:var(--ex-elevation-overlay); transition:scale .2s cubic-bezier(.4,0,.2,1), border-color .2s ease; }
+.itemLabel { padding:3px 9px; border-radius:var(--ex-radius-pill); background:var(--ex-bg); border:1px solid var(--ex-border-hair);
+  font:600 12.5px/1.3 var(--ex-font-ui); color:var(--ex-fg); white-space:nowrap; }
+.item:hover .itemIcon, .item:focus-visible .itemIcon { scale:1.07; border-color:var(--ex-accent-soft); }
+.item[data-current] .itemIcon { border-color:var(--ex-accent); }
+.modes { display:flex; gap:2px; padding:3px; border-radius:var(--ex-radius-pill); background:var(--ex-bg); border:1px solid var(--ex-border-soft); box-shadow:var(--ex-elevation-overlay); }
+.mode { padding:5px 12px; border:0; border-radius:var(--ex-radius-pill); background:none; cursor:pointer; font:600 12.5px/1.3 var(--ex-font-ui); color:var(--ex-fg-muted); white-space:nowrap; transition:background-color .2s ease, color .2s ease; }
+.mode[aria-checked="true"] { background:var(--ex-accent); color:var(--ex-fg-on-accent); }
 
 .cup { stroke:var(--ex-accent); }
 .handle { stroke:var(--ex-accent-soft); }
 /* 컵 속은 그 테마의 지면 색 — 화면의 로고와 같은 모습이다. 아래 내용이 비치지 않게 채운다. */
 .inside { fill:var(--ex-bg); }
-.crema { --level:.42; transform:translateY(calc(85px - var(--level) * 62px)); transition:transform 1.2s cubic-bezier(.3,.8,.3,1); }
-/* 커피 위의 크레마 한 줄 — 컵 테와 커피가 한 덩어리로 보이지 않게, 얼굴이 커피 위로 빼꼼 내민 것처럼 보이게 한다. */
-.crema path { fill:var(--ex-accent); stroke:var(--ex-accent-soft); stroke-width:3.2; animation:wave 2.6s linear infinite; }
-.slosh { opacity:0; transition:opacity .25s ease; }
-.calm { transition:opacity .25s ease; }
-@keyframes wave { from { transform:translateX(0); } to { transform:translateX(54px); } }
+/* 커피 높이(--level)는 단계가 정하고, 타이핑 중에는 스크립트가 글이 찬 만큼 올린다. */
+.crema { transform:translateY(calc(85px - var(--level, .42) * 62px)); transition:transform 1.4s cubic-bezier(.4,0,.2,1); }
+/* 커피는 로고처럼 평평하게 채운다. */
+.crema rect { fill:var(--ex-accent); }
 
-
-.steam path { stroke:var(--ex-accent-soft); stroke-width:3.6; stroke-linecap:round; stroke-dasharray:16 44; stroke-dashoffset:60; opacity:0; }
-
-/* 날 때: 크레마가 출렁인다. */
-.mark[data-flying] .slosh { opacity:1; }
-.mark[data-flying] .calm { opacity:0; }
-.mark[data-flying] 
-/* 서 있을 때: 숨 쉬듯 떠 있다. */
-.mark[data-mood="idle"] .body, .mark[data-mood="look"] .body { animation:bob 2.8s ease-in-out infinite; }
-@keyframes bob { 0%, 100% { translate:0 0; } 50% { translate:0 -5%; } }
-
-/* 두드리기: 위로 몸을 젖혔다가 단추 쪽으로 콕 찍는다. 찍는 순간이 물결의 46%와 맞는다. */
-.mark[data-mood="tap"] .body { animation:tap 1.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin:70% 90%; }
-@keyframes tap {
-  0%, 100% { translate:0 0; rotate:0deg; scale:1 1; }
-  30% { translate:-4% -12%; rotate:-8deg; scale:1 1.03; }
-  46% { translate:10% 12%; rotate:10deg; scale:1.08 .9; }
-  62% { translate:2% 0; rotate:2deg; scale:.98 1.02; }
-}
-
-/* 우려내기: 김이 오르고 크레마가 차오르며 천천히 흔들린다. */
-.mark[data-mood="brew"] .crema { --level:.6; transition-duration:7s; }
-.mark[data-mood="brew"] .steam path { animation:steam 1.9s ease-in-out infinite; }
-.mark[data-mood="brew"] .steam path:nth-child(2) { animation-delay:.45s; }
-.mark[data-mood="brew"] .steam path:nth-child(3) { animation-delay:.9s; }
-.mark[data-mood="brew"] .mark[data-mood="brew"] .body { animation:sway 2.4s ease-in-out infinite; transform-origin:50% 90%; }
-@keyframes steam { 0% { stroke-dashoffset:60; opacity:0; } 25% { opacity:.95; } 100% { stroke-dashoffset:4; opacity:0; } }
-@keyframes sway { 0%, 100% { rotate:-3deg; } 50% { rotate:3deg; } }
+/* 답을 기다리는 동안 커피가 천천히 차오른다. */
+.mark[data-mood="brew"] { --level:.72; }
+.mark[data-mood="brew"] .crema { transition-duration:8s; }
+.mark[data-mood="type"] { --level:.3; }
+.mark[data-mood="tap"], .mark[data-mood="look"] { --level:.62; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mark .body, .crema path, .steam path, .ripple span { animation:none !important; }
-  .svg { transition:none; }
-  .mark[data-mood="brew"] .steam path { opacity:.8; stroke-dashoffset:20; }
-  .ripple span:first-child { opacity:1; transform:scale(1.1); }
-  .hole, .crema { transition:none; }
+  .item, .modes { animation:none !important; }
+  .svg, .crema { transition:none; }
 }

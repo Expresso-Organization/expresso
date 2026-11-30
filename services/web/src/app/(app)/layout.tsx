@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { AppChrome } from "@/components/shell/AppChrome";
-import { DemoGuide } from "@/features/demo-guide/DemoGuide";
+import { DemoGuideGate } from "@/features/demo-guide/DemoGuideGate";
 
 /**
  * 앱 셸 화면 전체가 같이 쓰는 레이아웃.
@@ -14,6 +14,6 @@ import { DemoGuide } from "@/features/demo-guide/DemoGuide";
  * 셸 없이 화면 전체를 쓰는 편집기는 `(editor)` 그룹에 있다.
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
-  // 발표 시연에서만(`?demo=1`) 마크 캐릭터가 볼 곳과 누를 곳을 안내한다. 레이아웃에 두어 홈 → 대화 이동에도 이어진다.
-  return <><AppChrome>{children}</AppChrome><DemoGuide /></>;
+  // 관리자가 데모 계정으로 들어갔을 때만 시연 마크가 뜬다. 레이아웃에 두어 홈 → 대화 이동에도 이어진다.
+  return <><AppChrome>{children}</AppChrome><Suspense fallback={null}><DemoGuideGate /></Suspense></>;
 }
