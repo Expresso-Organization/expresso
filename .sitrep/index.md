@@ -30,3 +30,5 @@
 | [20261124-1304-email-free-publish](sessions/20261124-1304-email-free-publish/session.md) | 포트폴리오 배포 메일 인증 해제 | 완료됨 | 100% |
 
 | [20261124-1348-deck-fullscreen-keys](sessions/20261124-1348-deck-fullscreen-keys/session.md) | 발표 전체화면 방향키 긴급 수정 | 완료됨 | 100% |
+
+| [20261201-0000-demo-guide-overlay](sessions/20261201-0000-demo-guide-overlay/session.md) | 최종 발표용 시연 안내 오버레이 | 완료됨 | 100% |
