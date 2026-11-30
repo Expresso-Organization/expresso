@@ -17,23 +17,38 @@ describe("에이전트 대화 재생 키", () => {
     expect(agentReplayKey({ userId: USER, messages: [messages[2]!, messages[0]!] })).not.toBe(key);
     expect(agentReplayKey({ userId: id(9), messages })).not.toBe(key);
     expect(agentReplayKey({ userId: USER, messages, event: { kind: "brew_analysis_done", title: "공고" } })).not.toBe(key);
+    const selected = (key: string) => [{ role: "user", text: "여기를 더 짧게", selection: { portfolioId: id(3), key } }];
+    expect(agentReplayKey({ userId: USER, messages: selected("hero.title") })).not.toBe(agentReplayKey({ userId: USER, messages: selected("about.body") }));
   });
 });
 
 describe("녹화 때의 id를 지금의 id로", () => {
-  it("같은 자리에서 달라진 id만 바꾸고, 지금 자료에 그대로 있는 id는 두며, id가 아닌 글은 보지 않는다", () => {
+  it("이 대화에서 새로 생긴 id만 바꾼다. 지금 자료에 그대로 있는 id와 id가 아닌 글은 두고, 바꾼 id는 글 안에서도 바꾼다", () => {
     const ids = new IdMap();
-    const recorded = JSON.stringify({ conversation: [{ id: id(1), text: "어제" }], records: [{ id: id(7) }, { id: id(8) }] });
-    const current = JSON.stringify({ conversation: [{ id: id(2), text: "오늘" }], records: [{ id: id(8) }, { id: id(7) }] });
-    ids.learn(recorded, current);
+    const recorded = JSON.stringify({ conversation: [{ id: id(1), text: "어제" }], brews: [{ brewId: id(7) }, { brewId: id(8) }] });
+    const current = JSON.stringify({ conversation: [{ id: id(2), text: "오늘" }], brews: [{ brewId: id(8) }, { brewId: id(7) }] });
+    ids.learnPrompt(recorded, current);
     expect(ids.size).toBe(1);
-    expect(ids.value({ sources: [{ messageId: id(1) }], recordId: id(7) })).toEqual({ sources: [{ messageId: id(2) }], recordId: id(7) });
+    expect(ids.value({ sources: [{ messageId: id(1) }], brewId: id(7) })).toEqual({ sources: [{ messageId: id(2) }], brewId: id(7) });
     expect(ids.text(`/brews/${id(1)}`)).toBe(`/brews/${id(2)}`);
   });
-  it("JSON이 아닌 응답은 건너뛴다", () => {
+  it("검색 결과처럼 이미 있는 것을 늘어놓은 목록은 자리로 맞추지 않는다 — 공고가 새로 들어와 순서가 밀려도 녹화 때 고른 공고를 그대로 연다", () => {
     const ids = new IdMap();
-    ids.learn("읽지 못했습니다.", "읽지 못했습니다.");
+    // 프롬프트: 앞 턴의 검색 결과와 검색 상태, 기억. 지금은 새 공고 id(30)가 맨 앞에 들어왔다.
+    const prompt = (list: number[]) => JSON.stringify({ conversation: [{ role: "assistant", text: "찾았습니다.", tools: [{ name: "공고 찾기", list: list.map(n => ({ kind: "job", id: id(n) })) }] }], searchState: { results: list.map(n => id(n)) }, memory: { recentConversations: [{ id: id(list[0]!) }] } });
+    ids.learnPrompt(prompt([10, 11, 12]), prompt([30, 11, 12]));
+    // 도구 응답: 같은 검색을 지금 다시 돌린 결과.
+    ids.learnReply("search_jobs", JSON.stringify({ items: [{ id: id(10) }, { id: id(11) }] }), JSON.stringify({ items: [{ id: id(30) }, { id: id(10) }] }));
+    ids.learnReply("list_career_records", JSON.stringify([{ id: id(40) }]), JSON.stringify([{ id: id(41) }]));
     expect(ids.size).toBe(0);
+    expect(ids.value({ jobPostingId: id(10) })).toEqual({ jobPostingId: id(10) });
+  });
+  it("무언가를 만드는 도구의 응답에서는 새 id를 배운다. JSON이 아닌 응답은 건너뛴다", () => {
+    const ids = new IdMap();
+    ids.learnReply("start_portfolio", JSON.stringify({ started: true, brewId: id(5) }), JSON.stringify({ started: true, brewId: id(6) }));
+    ids.learnReply("make_commitment", "저장하지 않았습니다.", "저장하지 않았습니다.");
+    expect(ids.size).toBe(1);
+    expect(ids.value({ brewId: id(5) })).toEqual({ brewId: id(6) });
   });
 });
 

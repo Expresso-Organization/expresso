@@ -23,8 +23,9 @@ export const isAgentTape = (value: unknown): value is AgentTape =>
  * 같은 대화인가를 가르는 키. 사용자가 지금까지 보낸 말의 순서와 서버가 시작한 실행의 계기로 만든다.
  * 답변의 글과 id는 넣지 않는다 — 재생한 답변은 녹화 때와 id가 달라, 넣으면 둘째 턴부터 키가 어긋난다.
  */
-export function agentReplayKey(input: { userId: string; messages: readonly { role: string; text: string }[]; event?: { kind: string; title: string } | undefined }): string {
-  const said = input.messages.filter(message => message.role === "user").map(message => message.text.trim());
+export function agentReplayKey(input: { userId: string; messages: readonly { role: string; text: string; selection?: unknown }[]; event?: { kind: string; title: string } | undefined }): string {
+  // 다듬기 화면에서 고른 요소가 다르면 같은 말도 다른 요청이다.
+  const said = input.messages.filter(message => message.role === "user").map(message => message.selection ? [message.text.trim(), message.selection] : message.text.trim());
   const source = JSON.stringify({ userId: input.userId, said, event: input.event ? [input.event.kind, input.event.title] : null });
   return createHash("sha256").update(source).digest("hex").slice(0, 32);
 }
@@ -52,25 +53,42 @@ const ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-
  * 녹화 때의 id를 지금의 id로 바꾸는 표.
  *
  * 모델은 프롬프트와 도구 응답에서 본 id만 도구 입력에 쓴다. 새 대화에서 같은 말을 보내면 메시지와 초안의 id가
- * 새로 생기므로, 녹화 때의 자료와 지금 자료를 같은 자리끼리 견주어 달라진 id를 찾는다. 지금 자료에도 그대로
- * 있는 id는 바꾸지 않는다 — 기록과 공고처럼 계정에 남아 있는 것이다.
+ * 새로 생기므로, 녹화 때의 자료와 지금 자료를 같은 자리끼리 견주어 달라진 id를 찾는다.
+ *
+ * **이 대화에서 새로 생긴 id만 배운다.** 검색 결과 · 기록 목록 · 진단 항목처럼 계정에 이미 있는 것을 늘어놓은
+ * 목록은 견주지 않는다 — 공고는 매일 들어와 같은 검색도 순서가 달라지고, 자리로 맞추면 녹화 때 고른 공고가
+ * 그 자리의 다른 공고로 바뀐다. 지금 자료에 그대로 있는 id도 바꾸지 않는다.
  */
+const LISTED = new Set(["list", "items", "review", "diagnosis", "gapReview", "selection", "attachments", "evidence"]);
+/** 이미 있는 것을 읽거나 늘어놓는 도구. 응답의 id는 새로 생긴 것이 아니다. */
+const READS = /^(?:search_|list_|read_|show_|record_)/;
+
 export class IdMap {
   readonly #map = new Map<string, string>();
   get size() { return this.#map.size; }
-  learn(recorded: string, current: string) {
-    let before: unknown; let now: unknown;
-    try { before = JSON.parse(recorded); now = JSON.parse(current); } catch { return; }
+  /** `present`는 지금 자료 전체의 글이다. 녹화 때의 id가 여기에 그대로 있으면 계정에 남아 있는 것이라 바꾸지 않는다. */
+  learn(before: unknown, now: unknown, present: string) {
     const walk = (left: unknown, right: unknown) => {
       if (typeof left === "string" && typeof right === "string") {
-        if (left !== right && ID.test(left) && ID.test(right) && !this.#map.has(left) && !current.includes(left)) this.#map.set(left, right);
+        if (left !== right && ID.test(left) && ID.test(right) && !this.#map.has(left) && !present.includes(left)) this.#map.set(left, right);
       } else if (Array.isArray(left) && Array.isArray(right)) {
         for (let at = 0; at < Math.min(left.length, right.length); at += 1) walk(left[at], right[at]);
       } else if (left && right && typeof left === "object" && typeof right === "object" && !Array.isArray(left) && !Array.isArray(right)) {
-        for (const key of Object.keys(left)) if (key in right) walk((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]);
+        for (const key of Object.keys(left)) if (key in right && !LISTED.has(key)) walk((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]);
       }
     };
     walk(before, now);
+  }
+  /** 프롬프트에서는 이 대화의 메시지와 도구 결과, 이 대화의 제작만 견준다. 검색 상태 · 기억 · 연결 자료는 계정에 이미 있는 것이다. */
+  learnPrompt(recorded: string, current: string) {
+    const part = (raw: string) => { try { const { conversation, brews } = JSON.parse(raw) as { conversation?: unknown; brews?: unknown }; return { conversation, brews }; } catch { return null; } };
+    const before = part(recorded); const now = part(current);
+    if (before && now) this.learn(before, now, current);
+  }
+  /** 무언가를 만드는 도구의 응답에서만 배운다. 뒤의 호출이 방금 만든 초안 · 제작 · 약속의 id를 쓴다. */
+  learnReply(tool: string, recorded: string, current: string) {
+    if (READS.test(tool)) return;
+    try { this.learn(JSON.parse(recorded), JSON.parse(current), current); } catch { /* 글로 온 응답에는 id가 없다. */ }
   }
   text(value: string): string {
     let result = value;
@@ -103,7 +121,7 @@ export interface TapePlayer {
 export async function playTape(tape: AgentTape, player: TapePlayer): Promise<void> {
   const pace = player.pace ?? AGENT_PACE;
   const ids = new IdMap();
-  ids.learn(tape.prompt, player.prompt);
+  ids.learnPrompt(tape.prompt, player.prompt);
   for (const line of tape.lines) {
     if (player.aborted()) throw new Error("cancelled");
     if (line.type === "text") await paced(ids.text(line.text), pace.text, piece => player.say(piece));
@@ -115,7 +133,7 @@ export async function playTape(tape: AgentTape, player: TapePlayer): Promise<voi
       if (!done) throw new ReplayDiverged(line.tool, "tool is not registered");
       if (done.failed !== line.failed) throw new ReplayDiverged(line.tool, done.failed ? "succeeded when recorded, failed now" : "failed when recorded, succeeded now");
       // 이 도구가 새로 만든 것(초안 · 제작 · 약속)의 id를 뒤의 호출이 쓴다.
-      ids.learn(line.reply, done.text);
+      ids.learnReply(line.tool, line.reply, done.text);
     }
   }
 }
