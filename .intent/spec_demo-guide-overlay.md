@@ -24,7 +24,7 @@ date: 2026-11-30
 재사용: `LogoMark`의 도형(컵 원 · 크레마 채움 · 손잡이 원호, 색 토큰 `--ex-accent` · `--ex-accent-soft`), assistant-ui가 붙이는 `data-slot` · 클래스 이름.
 
 - `features/demo-guide/DemoGuide.tsx`: 단계 상태 기계와 키 처리. 앱 레이아웃(`app/(app)/layout.tsx`)에 두어 홈 → 대화 이동에도 다시 마운트되지 않는다. 홈 첫 화면 입력창은 assistant-ui 밖이라 두 입력창 모두 DOM으로 다룬다. `createPortal`로 `document.body`에 그린다.
-- `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 눈(깜빡임 · 시선), 크레마 높이, 김 세 줄. 상태(`idle` · `fly` · `type` · `tap` · `brew` · `look`)를 `data-state`로 받는다.
+- `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로, 얼굴 없음(요청자 결정). 출렁이는 크레마와 크레마 선, 김 세 줄, 볼 곳 쪽 기울기. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
 - `features/demo-guide/flight.ts`: 두 점 사이 곡선 비행. 2차 베지어, 속도에 따른 늘어남 · 기울기, 지나간 자리의 크레마 점. Web Animations API로 그린다.
 - `features/demo-guide/script.ts`: 대본. 말 세 개.
 - `features/demo-guide/DemoGuide.module.css`: 비추기 구멍(큰 그림자), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.

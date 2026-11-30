@@ -21,12 +21,13 @@
 .mark { position:fixed; left:0; top:0; width:0; height:0; will-change:transform; --gx:0; --gy:0; }
 .stretch, .body { width:100%; height:100%; }
 .body { filter:drop-shadow(0 8px 14px rgb(42 26 16 / .28)); }
-.svg { display:block; width:100%; height:100%; overflow:visible; }
+/* 볼 곳 쪽으로 몸을 살짝 기울인다. */
+.svg { display:block; width:100%; height:100%; overflow:visible; rotate:calc(var(--gx) * 9deg); transition:rotate .35s ease; }
 
 .cup { stroke:var(--ex-accent); }
 .handle { stroke:var(--ex-accent-soft); }
-/* 컵 속은 테마와 상관없이 밝게 둔다 — 어두운 테마에서도 눈이 보이고 캐릭터로 읽힌다. */
-.inside { fill:var(--ex-fg-on-accent); }
+/* 컵 속은 그 테마의 지면 색 — 화면의 로고와 같은 모습이다. 아래 내용이 비치지 않게 채운다. */
+.inside { fill:var(--ex-bg); }
 .crema { --level:.42; transform:translateY(calc(85px - var(--level) * 62px)); transition:transform 1.2s cubic-bezier(.3,.8,.3,1); }
 /* 커피 위의 크레마 한 줄 — 컵 테와 커피가 한 덩어리로 보이지 않게, 얼굴이 커피 위로 빼꼼 내민 것처럼 보이게 한다. */
 .crema path { fill:var(--ex-accent); stroke:var(--ex-accent-soft); stroke-width:3.2; animation:wave 2.6s linear infinite; }
@@ -34,21 +35,13 @@
 .calm { transition:opacity .25s ease; }
 @keyframes wave { from { transform:translateX(0); } to { transform:translateX(54px); } }
 
-/* 얼굴: 시선은 --gx · --gy를 따라 움직이고, 가끔 깜빡인다. */
-.face { transform:translate(calc(var(--gx) * 3.4px), calc(var(--gy) * 2.6px)); transition:transform .3s ease; }
-.eyes > g { transform-box:fill-box; transform-origin:center; animation:blink 4.8s infinite; }
-.eyes ellipse { fill:var(--ex-accent); }
-.glint { fill:var(--ex-fg-on-accent); }
-@keyframes blink { 0%, 90%, 100% { transform:scaleY(1); } 93% { transform:scaleY(.12); } 96% { transform:scaleY(1); } }
-.smile path { stroke:var(--ex-accent); stroke-width:3; stroke-linecap:round; opacity:0; transition:opacity .25s ease; }
 
 .steam path { stroke:var(--ex-accent-soft); stroke-width:3.6; stroke-linecap:round; stroke-dasharray:16 44; stroke-dashoffset:60; opacity:0; }
 
-/* 날 때: 크레마가 출렁이고 눈이 커진다. */
+/* 날 때: 크레마가 출렁인다. */
 .mark[data-flying] .slosh { opacity:1; }
 .mark[data-flying] .calm { opacity:0; }
-.mark[data-flying] .eyes > g { animation:none; transform:scale(1.14); }
-
+.mark[data-flying] 
 /* 서 있을 때: 숨 쉬듯 떠 있다. */
 .mark[data-mood="idle"] .body, .mark[data-mood="look"] .body { animation:bob 2.8s ease-in-out infinite; }
 @keyframes bob { 0%, 100% { translate:0 0; } 50% { translate:0 -5%; } }
@@ -62,19 +55,18 @@
   62% { translate:2% 0; rotate:2deg; scale:.98 1.02; }
 }
 
-/* 우려내기: 김이 오르고 크레마가 차오르며, 눈을 감고 흐뭇하게 흔들린다. */
+/* 우려내기: 김이 오르고 크레마가 차오르며 천천히 흔들린다. */
 .mark[data-mood="brew"] .crema { --level:.6; transition-duration:7s; }
 .mark[data-mood="brew"] .steam path { animation:steam 1.9s ease-in-out infinite; }
 .mark[data-mood="brew"] .steam path:nth-child(2) { animation-delay:.45s; }
 .mark[data-mood="brew"] .steam path:nth-child(3) { animation-delay:.9s; }
-.mark[data-mood="brew"] .eyes { opacity:0; }
-.mark[data-mood="brew"] .smile path { opacity:1; }
-.mark[data-mood="brew"] .body { animation:sway 2.4s ease-in-out infinite; transform-origin:50% 90%; }
+.mark[data-mood="brew"] .mark[data-mood="brew"] .body { animation:sway 2.4s ease-in-out infinite; transform-origin:50% 90%; }
 @keyframes steam { 0% { stroke-dashoffset:60; opacity:0; } 25% { opacity:.95; } 100% { stroke-dashoffset:4; opacity:0; } }
 @keyframes sway { 0%, 100% { rotate:-3deg; } 50% { rotate:3deg; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mark .body, .crema path, .eyes > g, .steam path, .ripple span { animation:none !important; }
+  .mark .body, .crema path, .steam path, .ripple span { animation:none !important; }
+  .svg { transition:none; }
   .mark[data-mood="brew"] .steam path { opacity:.8; stroke-dashoffset:20; }
   .ripple span:first-child { opacity:1; transform:scale(1.1); }
   .hole, .crema { transition:none; }
