@@ -5,7 +5,9 @@ import { query, type ModelUsage } from "@anthropic-ai/claude-agent-sdk";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { CLI_IDENTITY_ENV } from "../ai/claude-code.js";
+import { logReplay, type ReplayDeps } from "../ai/replay.js";
 import { recordAiUsage, type AiUsageSink } from "../ai/usage-sink.js";
+import { agentReplayKey, isAgentTape, playTape, ReplayDiverged, TapeRecorder } from "./replay.js";
 import { AgentDesignBeginInputSchema, type AgentInterviewSaved, AgentRepoReadInputSchema, AgentWorkAttachInputSchema, type AgentWorkAttachInput, type AgentWorkMaterials, AgentBrewStartInputSchema, AgentFreeBrewInputSchema, AgentPostingImportInputSchema, type AgentFreeBrewInput, type AgentPostingImportInput, AgentDesignProposeInputSchema, AgentDesignReviseInputSchema, AgentInterviewAnswerInputSchema, type AgentBrewDesign, type AgentDesignProposeInput, type AgentDesignReviseInput, type AgentInterviewAnswerInput, type AgentBrewStart, type AgentBrewStartInput, type AgentBrewStartState, diagnosisCounts, diagnosisCountsLine, AgentJobSearchInputSchema, AgentActivitySearchInputSchema, AgentTableSchema, type AgentJobSearchInput, type AgentActivitySearchInput, type AgentFindList, AgentRecordAppendInputSchema, type AgentRecordAppendInput, AgentDiagnosisInputSchema, type AgentDiagnosisInput, type ConsultantDiagnosis, AgentCommitmentInputSchema, AgentCommitmentUpdateInputSchema, type AgentCommitmentInput, type AgentCommitmentUpdateInput, type ConsultantCommitment, AgentFormInputSchema, type AgentFormInput, type AgentFormPart, type AgentSavedRecord, AgentMemoryUpdateInputSchema, type AgentMemoryUpdateInput, AgentChoiceInputSchema, type AgentChoiceInput, type AgentChoicePart, type AgentUiPart, AgentEditDraftSchema, AgentPageElementEditInputSchema, AgentPageElementReadInputSchema, type AgentPageElementEditInput, type AgentPageEdit, AgentGoalDraftInputSchema, type AgentGoalDraft, type AgentGoalDraftInput, AgentRecordDraftInputSchema, GapReviewDraftSchema, PlanProposalInputSchema, ReplanProposalInputSchema, type AgentPlanDraft, type AgentReplanDraft, type PlanProposalInput, type PreparationPlan, type ReplanProposalInput, type GapReview, type GapReviewDraft, RequirementReviewDraftSchema, UuidSchema, type AgentRecordDraft, type AgentRecordDraftInput, type AgentEditDraft, type AgentMessage, type AgentToolResult, type RequirementReview, type RequirementReviewDraft } from "@expresso/contracts";
 
 export type AgentEvent = { type: "text"; text: string } | { type: "tool"; tool: AgentToolResult };
@@ -287,7 +289,8 @@ type ToolFailure = { rejected?: { summary: string; text: string }; failed?: { su
  * 원시 파일 경로·도구 인자·추론은 노출하지 않고 텍스트와 승인 가능한 도메인 결과만 전송합니다.
  */
 export class ClaudeAgentRuntime implements AgentRuntime {
-  constructor(_model?: string, private readonly usage?: AiUsageSink) {}
+  /** `replay`는 같은 입력의 응답 재생이다. 설정으로 켠 계정에서만 돌고, 없으면 아래의 녹화 · 재생 분기는 지나지 않는다. */
+  constructor(_model?: string, private readonly usage?: AiUsageSink, private readonly replay?: ReplayDeps | null) {}
   async run(input: AgentInput): Promise<void> {
     const abortController = new AbortController();
     const cancel = () => abortController.abort();
@@ -299,11 +302,13 @@ export class ClaudeAgentRuntime implements AgentRuntime {
      * 처리기가 불리기까지 수십 초가 걸린다. 블록과 처리기는 tool_use id로 잇는다.
      */
     const open = new Map<string, { id: string; name: string }>();
+    // 녹화 중일 때만 있다. 모델이 한 말과 부른 도구를 순서대로 적는다(`replay.ts`).
+    let tape: TapeRecorder | null = null;
     const start = async (tool: ToolName, useId: string | undefined) => {
       const row = useId ? open.get(useId) : undefined;
       if (row) return row;
       const started = { id: crypto.randomUUID(), name: TOOL_LABELS[tool].name };
-      if (useId) open.set(useId, started);
+      if (useId) { open.set(useId, started); tape?.start(tool, useId); }
       await input.emit({ type: "tool", tool: { ...started, status: "running", summary: TOOL_LABELS[tool].pending } });
       return started;
     };
@@ -332,6 +337,14 @@ export class ClaudeAgentRuntime implements AgentRuntime {
     // SDK의 createSdkMcpServer는 번들 안의 zod로 입력 스키마를 JSON Schema로 바꾼다. 작업공간 zod와 판이 다르면
     // z.record 변환이 실패하고 SDK가 도구 목록 전체를 버린다(0.3.261 · zod 4.6.5). 스키마와 같은 zod를 쓰는 작업공간 MCP 서버로 만든다.
     const server = new McpServer({ name: "expresso", version: "1.0.0" });
+    // 재생은 저장한 입력으로 처리기를 그대로 부른다. 등록되는 처리기를 이름으로 모으고, 녹화 중이면 호출과 응답을 테이프에 적는다.
+    type ToolHandler = (args: unknown, extra: { _meta?: Record<string, unknown> | undefined }) => Promise<ToolReply>;
+    const handlers = new Map<string, ToolHandler>();
+    const registerTool = server.registerTool.bind(server) as (name: string, config: unknown, handler: ToolHandler) => unknown;
+    (server as unknown as { registerTool: typeof registerTool }).registerTool = (name, config, handler) => {
+      handlers.set(name, handler);
+      return registerTool(name, config, async (args, extra) => { const answer = await handler(args, extra); tape?.call(name, toolUseId(extra) ?? null, args, answer); return answer; });
+    };
     // 세 시작 도구는 같은 카드(`brewStart`)를 세운다. 앞서 분석해 둔 공고면 결과가 이미 있어 그때만 결과를 돌려주어 이 답에서 알리게 한다.
     const started = (brewStart: AgentBrewStart, state: AgentBrewStartState) => {
       const result = !brewStart.jobPostingId ? { started: true, withoutPosting: true, note: "공고 없이 시작했습니다. 분석할 공고가 없으니 카드의 「담을 기록 고르기」를 한 문장으로 권하십시오." }
@@ -513,9 +526,39 @@ export class ClaudeAgentRuntime implements AgentRuntime {
       asked = true;
       return { summary: part.prompt.slice(0, 8_000), detail: { ui: part }, reply: reply({ shown: true, options: part.options.map(option => option.label), note: "제안이 화면에 떴습니다. 본문에 더 쓰지 말고 여기서 끝내십시오." }) };
     }, recheck("지금은 권할 때가 아닙니다.", "제안을 내지 않았습니다. 아래 사유를 따르십시오.")));
+    const prompt = JSON.stringify({ conversation: conversationForModel(input.messages), ...(input.event ? { event: input.event } : {}), jobGoal: input.jobGoal, searchState: input.searchState, brews: input.brews, memory: input.memory, recordCategories: input.recordCategories, context: input.context });
+    // 글을 내보내는 자리는 하나다. 녹화 중이면 테이프에도 적는다.
+    const say = async (text: string) => { tape?.text(text); await input.emit({ type: "text", text }); };
+    // 개인 키로 도는 실행은 그 사용자의 것이라 저장하지도 재생하지도 않는다.
+    const replay = this.replay && !input.apiKey && await this.replay.gate.allows(input.userId) ? this.replay : null;
+    const replayKey = replay ? agentReplayKey(input) : null;
     const isolatedHome = input.apiKey ? await mkdtemp(join(tmpdir(), "expresso-agent-")) : null;
     try {
-      const messages = query({ prompt: JSON.stringify({ conversation: conversationForModel(input.messages), ...(input.event ? { event: input.event } : {}), jobGoal: input.jobGoal, searchState: input.searchState, brews: input.brews, memory: input.memory, recordCategories: input.recordCategories, context: input.context }), options: {
+      if (replay && replayKey && replay.mode === "replay") {
+        const saved = await replay.store.get("agent", replayKey);
+        if (isAgentTape(saved)) {
+          try {
+            await playTape(saved, {
+              prompt, say, aborted: () => input.signal.aborted,
+              start: async (tool, useId) => { const known = TOOL_NAMES.find(name => name === tool); if (known) await start(known, useId); },
+              call: async (tool, args, useId) => {
+                const handler = handlers.get(tool);
+                if (!handler) return null;
+                const answer = await handler(args, useId ? { _meta: { "claudecode/toolUseId": useId } } : {});
+                return { text: answer.content.map(part => part.text).join(""), failed: !!answer.isError };
+              },
+            });
+          } catch (error) {
+            // 계정 상태가 녹화 때와 달라졌다. 저장본을 버려 「다시 보내기」가 모델로 가게 한다.
+            if (error instanceof ReplayDiverged) { await replay.store.delete("agent", replayKey); logReplay("dropped", "agent", { key: replayKey, tool: error.tool, reason: error.message }); }
+            throw error;
+          }
+          logReplay("hit", "agent", { key: replayKey });
+          return;
+        }
+      }
+      if (replay) tape = new TapeRecorder();
+      const messages = query({ prompt, options: {
         model: "sonnet",
         // 구독 경로도 git 사용자 이름을 컨텍스트에 싣지 않는다(`CLI_IDENTITY_ENV`).
         env: isolatedHome ? { PATH: process.env.PATH, HOME: isolatedHome, CLAUDE_CONFIG_DIR: isolatedHome, ANTHROPIC_API_KEY: input.apiKey, ...CLI_IDENTITY_ENV } : { ...process.env, ...CLI_IDENTITY_ENV }, abortController, persistSession: false, includePartialMessages: true, maxTurns: 8, maxBudgetUsd: 1,
@@ -548,9 +591,9 @@ export class ClaudeAgentRuntime implements AgentRuntime {
         // 글 덩어리가 새로 시작되면 앞서 내보낸 글과 띄운다. 도구를 부르기 전에 한 말과 마지막 답변이 붙어 「…저장하겠습니다.고른마켓…」이 되던 것을 막는다.
         if (message.type === "stream_event" && message.event.type === "content_block_start" && message.event.content_block.type === "text") separate = written;
         if (message.type === "stream_event" && message.event.type === "content_block_delta" && message.event.delta.type === "text_delta" && message.event.delta.text) {
-          if (separate) { separate = false; await input.emit({ type: "text", text: "\n\n" }); }
+          if (separate) { separate = false; await say("\n\n"); }
           written = true;
-          await input.emit({ type: "text", text: message.event.delta.text });
+          await say(message.event.delta.text);
         }
         // 부품을 내고 멈춘 실행은 오류가 아니다. SDK가 멈춘 결과를 어떤 모양으로 내든 성공으로 닫는다.
         if (message.type === "result" && message.is_error && !asked) throw new Error("agent execution failed");
@@ -559,6 +602,8 @@ export class ClaudeAgentRuntime implements AgentRuntime {
       }
       // 끝까지 결과가 오지 않은 블록이 실행 중으로 남지 않게 닫는다. 실패한 실행은 서비스가 닫는다.
       for (const row of open.values()) await input.emit({ type: "tool", tool: { ...row, status: "failed", summary: "실행하지 못했습니다." } });
+      // 끝까지 간 실행만 남긴다. 실패한 실행은 위에서 먼저 던진다.
+      if (replay && replayKey && tape) { await replay.store.set("agent", replayKey, tape.finish(prompt)); logReplay("saved", "agent", { key: replayKey }); }
     } finally { input.signal.removeEventListener("abort", cancel); if (isolatedHome) await rm(isolatedHome, { recursive: true, force: true }); }
   }
 }

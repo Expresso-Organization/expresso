@@ -7,6 +7,7 @@ import { ClaudeCodeAiClient } from "./claude-code.js";
 import { CodexAiClient } from "./codex.js";
 import { FixtureAiClient, RecordingAiClient } from "./fixture.js";
 import { MeteredAiClient } from "./metered.js";
+import { ReplayingAiClient, type ReplayDeps } from "./replay.js";
 import type { AiUsageSink } from "./usage-sink.js";
 
 /**
@@ -19,7 +20,7 @@ import type { AiUsageSink } from "./usage-sink.js";
  * 싱크를 넘기면 돌려줄 클라이언트를 통째로 감싸 호출마다 사용량을 남긴다. 계약별
  * 경로를 하나씩 감싸지 않는다 — 어느 경로로 가든 이 바깥 한 겹을 지난다.
  */
-export function createAiClient(config: RuntimeConfig, sink?: AiUsageSink): AiClient | null {
+export function createAiClient(config: RuntimeConfig, sink?: AiUsageSink, replay?: ReplayDeps | null): AiClient | null {
   const base = build(config, config.aiProvider ?? "off");
   if (!base) return null;
 
@@ -35,7 +36,9 @@ export function createAiClient(config: RuntimeConfig, sink?: AiUsageSink): AiCli
     if (routed) routes[contract] = routed;
   }
   const client = Object.keys(routes).length > 0 ? new ContractRoutedAiClient(base, routes) : base;
-  return sink ? new MeteredAiClient(client, sink) : client;
+  const metered = sink ? new MeteredAiClient(client, sink) : client;
+  // 재생은 장부 바깥에 둔다 — 모델을 부르지 않은 호출이 크레딧을 깎지 않는다.
+  return replay ? new ReplayingAiClient(metered, replay.store, replay.gate, replay.mode) : metered;
 }
 
 /** 공고 요건 추출은 별도 설정으로만 켜고 기존 사용량 싱크에 기록한다. */

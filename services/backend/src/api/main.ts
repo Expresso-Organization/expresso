@@ -30,6 +30,7 @@ import { AiBlockEditor } from "../modules/portfolio-editing/editor.js";
 import { AiLayoutRemixer } from "../modules/layout/remixer.js";
 import { AiInsightWriter } from "../modules/analytics/writer.js";
 import { createAiClient, createPostingFactsAiClient } from "../platform/ai/create-client.js";
+import { createReplayDeps } from "../platform/ai/replay.js";
 import { MongoAiUsageSink } from "../platform/ai/usage-sink.js";
 import { createMailer } from "../platform/mail/create-mailer.js";
 import { DesignSystemService } from "../modules/design-systems/service.js";
@@ -84,7 +85,9 @@ const generationService = new GenerationService(database);
 // 적용할지 정하는 대화형 편집이라 뒤로 미룰 수 없다(§8.3은 이 화면을
 // 스트리밍으로 그린다. 지금은 한 번에 받는다).
 const aiUsage = new MongoAiUsageSink(database);
-const ai = createAiClient(config, aiUsage);
+// 같은 입력의 AI 응답 재생. 설정으로 켠 계정에서만 돈다(`docs/operations/AI_RESPONSE_REPLAY.md`).
+const aiReplay = createReplayDeps(config, database);
+const ai = createAiClient(config, aiUsage, aiReplay);
 const factsAi = createPostingFactsAiClient(config, aiUsage);
 
 // 수집은 매일 아침 워커가 돌린다. API에는 목록·수동 실행과 주소 읽기만 있으면 된다.
@@ -259,7 +262,7 @@ const agentBrews: AgentBrewDeps = {
   },
 };
 const activityService = new ActivityService(database);
-const agentChatService = new AgentChatService(database, config.agentChatEnabled ? new ClaudeAgentRuntime(config.agentChatModel, aiUsage) : null, careerService, jobBoardService, careerDocumentService, consentService, new AgentCredentials(database, config.agentCredentialEncryptionKey), portfolioReadService, pageService, entitlementService, consultantService, consultantCommitments, { demand: new GoalDemandService(database), store: new ConsultantDiagnoses(database) }, { jobs: jobBoardService, activities: activityService, dismissed: userId => proposalService.dismissedKeys(userId) }, agentBrews, agentWork);
+const agentChatService = new AgentChatService(database, config.agentChatEnabled ? new ClaudeAgentRuntime(config.agentChatModel, aiUsage, aiReplay) : null, careerService, jobBoardService, careerDocumentService, consentService, new AgentCredentials(database, config.agentCredentialEncryptionKey), portfolioReadService, pageService, entitlementService, consultantService, consultantCommitments, { demand: new GoalDemandService(database), store: new ConsultantDiagnoses(database) }, { jobs: jobBoardService, activities: activityService, dismissed: userId => proposalService.dismissedKeys(userId) }, agentBrews, agentWork);
 // API는 제안을 읽고 실행을 줄에 넣기만 한다. AI 실행은 워커가 한다(`writer`를 주지 않는다).
 const proposalService = new ProposalService(database, { career: careerService, jobs: jobBoardService, activities: activityService, consent: consentService, entitled: outreachGate(entitlementService), writer: null });
 const adminService = new AdminService(database, { identity: identityService, career: careerService, consent: consentService });

@@ -16,6 +16,7 @@ import { JobAnalysisService } from "../modules/job-analysis/index.js";
 import { UnavailableRequirementExtractor } from "../modules/job-analysis/extractor.js";
 import { AiRequirementExtractor } from "../modules/job-analysis/ai-extractor.js";
 import { createAiClient, createPostingFactsAiClient } from "../platform/ai/create-client.js";
+import { createReplayDeps } from "../platform/ai/replay.js";
 import { MongoAiUsageSink } from "../platform/ai/usage-sink.js";
 import { createJobAnalysisProcessor } from "./processors/job-analysis.js";
 import { GenerationService } from "../modules/generation/index.js";
@@ -144,7 +145,9 @@ const stopOnFatal = (error: unknown) => {
 };
 // AI가 꺼져 있으면(`AI_PROVIDER=off`) 요건 추출과 문장 생성은 멈춘다.
 const aiUsage = new MongoAiUsageSink(database);
-const ai = createAiClient(config, aiUsage);
+// 같은 입력의 AI 응답 재생. 설정으로 켠 계정에서만 돈다(`docs/operations/AI_RESPONSE_REPLAY.md`).
+const aiReplay = createReplayDeps(config, database);
+const ai = createAiClient(config, aiUsage, aiReplay);
 const factsAi = createPostingFactsAiClient(config, aiUsage);
 // 계약을 부르기 전에 지나는 문. 워커에서 도는 계약도 예외가 아니다.
 const consentService = new ConsentService(database);
