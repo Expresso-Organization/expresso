@@ -1,0 +1,73 @@
+/* 시연 안내 오버레이. 화면 전체를 덮지만 포인터는 받지 않는다 — 발표자는 그 아래 실제 단추를 누른다. */
+.layer { position:fixed; inset:0; z-index:2147483000; pointer-events:none; transition:opacity .3s ease; }
+.layer[data-hidden] { opacity:0; }
+
+/* 비추기: 구멍 바깥을 큰 그림자로 어둡게 한다. 구멍 둘레에 크레마 선 한 줄. */
+.hole { position:fixed; left:50%; top:50%; width:0; height:0; border-radius:18px;
+  box-shadow:0 0 0 2px rgb(224 180 134 / 0), 0 0 0 200vmax rgb(24 16 11 / 0);
+  transition:box-shadow .55s ease; }
+.layer[data-dim="true"] .hole { box-shadow:0 0 0 2px rgb(224 180 134 / .9), 0 0 0 200vmax rgb(24 16 11 / .56); }
+
+/* 누를 곳의 물결. 마크가 두드리는 순간(46%)에 퍼진다. */
+.ripple { position:fixed; width:0; height:0; opacity:0; transition:opacity .2s ease; }
+.ripple[data-on="true"] { opacity:1; }
+.ripple span { position:absolute; left:-22px; top:-22px; width:44px; height:44px; border-radius:50%; border:2.5px solid var(--ex-accent-soft); opacity:0; animation:ripple 1.4s cubic-bezier(.2,.7,.3,1) infinite; }
+.ripple span + span { animation-delay:.12s; border-width:1.5px; }
+@keyframes ripple { 0%, 44% { opacity:0; transform:scale(.5); } 47% { opacity:1; transform:scale(.6); } 100% { opacity:0; transform:scale(1.9); } }
+
+.trails span { position:fixed; border-radius:50%; background:var(--ex-accent-soft); }
+
+/* 마크. 위치 · 크기 · 기울기는 스크립트가 매 프레임 정한다. */
+.mark { position:fixed; left:0; top:0; width:0; height:0; will-change:transform; --gx:0; --gy:0; }
+.stretch, .body { width:100%; height:100%; }
+.body { filter:drop-shadow(0 8px 14px rgb(42 26 16 / .28)); }
+/* 볼 곳 쪽으로 몸을 살짝 기울인다. */
+.svg { display:block; width:100%; height:100%; overflow:visible; rotate:calc(var(--gx) * 9deg); transition:rotate .35s ease; }
+
+.cup { stroke:var(--ex-accent); }
+.handle { stroke:var(--ex-accent-soft); }
+/* 컵 속은 그 테마의 지면 색 — 화면의 로고와 같은 모습이다. 아래 내용이 비치지 않게 채운다. */
+.inside { fill:var(--ex-bg); }
+.crema { --level:.42; transform:translateY(calc(85px - var(--level) * 62px)); transition:transform 1.2s cubic-bezier(.3,.8,.3,1); }
+/* 커피 위의 크레마 한 줄 — 컵 테와 커피가 한 덩어리로 보이지 않게, 얼굴이 커피 위로 빼꼼 내민 것처럼 보이게 한다. */
+.crema path { fill:var(--ex-accent); stroke:var(--ex-accent-soft); stroke-width:3.2; animation:wave 2.6s linear infinite; }
+.slosh { opacity:0; transition:opacity .25s ease; }
+.calm { transition:opacity .25s ease; }
+@keyframes wave { from { transform:translateX(0); } to { transform:translateX(54px); } }
+
+
+.steam path { stroke:var(--ex-accent-soft); stroke-width:3.6; stroke-linecap:round; stroke-dasharray:16 44; stroke-dashoffset:60; opacity:0; }
+
+/* 날 때: 크레마가 출렁인다. */
+.mark[data-flying] .slosh { opacity:1; }
+.mark[data-flying] .calm { opacity:0; }
+.mark[data-flying] 
+/* 서 있을 때: 숨 쉬듯 떠 있다. */
+.mark[data-mood="idle"] .body, .mark[data-mood="look"] .body { animation:bob 2.8s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { translate:0 0; } 50% { translate:0 -5%; } }
+
+/* 두드리기: 위로 몸을 젖혔다가 단추 쪽으로 콕 찍는다. 찍는 순간이 물결의 46%와 맞는다. */
+.mark[data-mood="tap"] .body { animation:tap 1.4s cubic-bezier(.4,0,.2,1) infinite; transform-origin:70% 90%; }
+@keyframes tap {
+  0%, 100% { translate:0 0; rotate:0deg; scale:1 1; }
+  30% { translate:-4% -12%; rotate:-8deg; scale:1 1.03; }
+  46% { translate:10% 12%; rotate:10deg; scale:1.08 .9; }
+  62% { translate:2% 0; rotate:2deg; scale:.98 1.02; }
+}
+
+/* 우려내기: 김이 오르고 크레마가 차오르며 천천히 흔들린다. */
+.mark[data-mood="brew"] .crema { --level:.6; transition-duration:7s; }
+.mark[data-mood="brew"] .steam path { animation:steam 1.9s ease-in-out infinite; }
+.mark[data-mood="brew"] .steam path:nth-child(2) { animation-delay:.45s; }
+.mark[data-mood="brew"] .steam path:nth-child(3) { animation-delay:.9s; }
+.mark[data-mood="brew"] .mark[data-mood="brew"] .body { animation:sway 2.4s ease-in-out infinite; transform-origin:50% 90%; }
+@keyframes steam { 0% { stroke-dashoffset:60; opacity:0; } 25% { opacity:.95; } 100% { stroke-dashoffset:4; opacity:0; } }
+@keyframes sway { 0%, 100% { rotate:-3deg; } 50% { rotate:3deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mark .body, .crema path, .steam path, .ripple span { animation:none !important; }
+  .svg { transition:none; }
+  .mark[data-mood="brew"] .steam path { opacity:.8; stroke-dashoffset:20; }
+  .ripple span:first-child { opacity:1; transform:scale(1.1); }
+  .hole, .crema { transition:none; }
+}
