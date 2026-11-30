@@ -30,3 +30,5 @@
 | [20261124-1304-email-free-publish](sessions/20261124-1304-email-free-publish/session.md) | 포트폴리오 배포 메일 인증 해제 | 완료됨 | 100% |
 
 | [20261124-1348-deck-fullscreen-keys](sessions/20261124-1348-deck-fullscreen-keys/session.md) | 발표 전체화면 방향키 긴급 수정 | 완료됨 | 100% |
+
+| [20261130-2230-ai-response-replay](sessions/20261130-2230-ai-response-replay/session.md) | 최종 발표 시연용 같은 입력 AI 응답 재생 | 완료됨 | 100% |
