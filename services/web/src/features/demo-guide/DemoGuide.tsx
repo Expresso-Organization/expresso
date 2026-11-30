@@ -11,8 +11,8 @@ import styles from "./DemoGuide.module.css";
  * 시연 안내 오버레이. `?demo=1`로 연 앱 화면 위에 마크 캐릭터를 띄운다. 앱 레이아웃에 있어 홈 → 대화 이동에도 이어진다.
  *
  * 마크가 볼 곳으로 날아가 그 둘레만 밝게 남기고, 입력창에 대본을 타이핑하고, 발표자가 누를 보내기 단추를 두드린다.
- * 답이 오는 동안 김을 올리고, 답이 끝나면 새 카드로 날아가 비춘다. 누르는 것은 발표자다 — 오버레이는 포인터를 받지 않는다.
- * 리모컨의 → · PageDown은 다음으로(보내기 단계에서는 보낸다), Esc는 숨기기 · 다시 보이기다.
+ * 답이 오는 동안 김을 올리고, 답이 끝나면 새 카드로 날아가 비춘다. 누르는 것은 발표자다 — 오버레이는 마크 말고는 포인터를 받지 않는다.
+ * 마크를 누르거나 리모컨의 → · PageDown을 누르면 다음으로 간다(보내기 단계에서는 보낸다). Esc는 숨기기 · 다시 보이기다.
  *
  * 입력창은 둘이다 — 홈 첫 화면의 입력창과 대화 화면의 입력창(assistant-ui). 둘 다 화면의 DOM으로 찾아 같은 방법으로 다룬다:
  * 글은 입력 이벤트로 넣고, 보내기는 실제 단추를 누른다. 답이 오는 중인지는 대화 화면의 「응답 중지」 단추가 있는지로 안다.
@@ -132,28 +132,45 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     return () => window.clearTimeout(timer);
   }, [state.phase, state.sentAssistants, running]);
 
-  // 리모컨: → · PageDown은 다음으로, 보내기 단계에서는 보낸다. Esc는 숨기기.
+  // 다음으로: 마크를 누르거나 리모컨 키를 누를 때. 보내기 단계에서는 실제 보내기 단추를 누른다.
+  const next = () => {
+    if (phase.current === "send") { sendButton()?.click(); return; }
+    update(current => advance(current, DEMO_SCRIPT.length));
+  };
+
+  // 리모컨: → · PageDown은 다음으로. Esc는 숨기기.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); update(current => ({ ...current, hidden: !current.hidden })); return; }
       if (event.key !== "ArrowRight" && event.key !== "PageDown") return;
       event.preventDefault();
-      if (event.repeat) return;
-      if (phase.current === "send") { sendButton()?.click(); return; }
-      update(current => advance(current, DEMO_SCRIPT.length));
+      if (!event.repeat) next();
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
+
+  // 누를 수 있는 단계: 소개 · 보내기 · 카드 비추기. 소개와 카드 비추기에서는 마크 둘레에 물결이 퍼져 누를 곳이 마크임을 알린다.
+  const clickable = state.phase === "intro" || state.phase === "send" || state.phase === "look";
+  const calling = state.phase === "intro" || state.phase === "look";
 
   return (
     <div ref={layer} className={styles.layer} data-hidden={state.hidden || undefined} data-phase={state.phase} aria-hidden="true">
       <div ref={hole} className={styles.hole} />
       <div ref={ripple} className={styles.ripple}><span /><span /></div>
       <div ref={trails} className={styles.trails} />
-      <div ref={mark} className={styles.mark} data-mood={MOOD[state.phase]}>
+      <div
+        ref={mark}
+        className={styles.mark}
+        data-mood={MOOD[state.phase]}
+        data-clickable={clickable || undefined}
+        data-call={calling || undefined}
+        // 입력창의 포커스를 빼앗지 않는다. 보내기 단계에서 마크를 눌러도 입력한 글이 그대로 간다.
+        onPointerDown={event => event.preventDefault()}
+        onClick={() => { if (clickable) next(); }}
+      >
         <div ref={stretch} className={styles.stretch}>
-          <div ref={body} className={styles.body}><MarkCharacter /></div>
+          <div ref={body} className={styles.body}><span className={styles.call} /><MarkCharacter /></div>
         </div>
       </div>
     </div>
