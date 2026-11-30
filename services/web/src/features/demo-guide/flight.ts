@@ -2,7 +2,7 @@
  * 마크의 움직임. 위치는 매 프레임 바깥에서 받은 닻(anchor)을 따른다.
  *
  * 단계가 바뀌면 `fly()`를 부른다. 마크는 지금 자리에서 닻까지 낮은 호를 그리며 감속해 내려앉는다. 반동 · 늘어남 · 눌림은 쓰지 않는다.
- * 나는 동안에는 살짝 떠올라(위로 몇 px, 그림자가 넓고 옅어짐) 화면 위를 지나가는 깊이를 내고, 진행 방향으로 몇 도만 기운다.
+ * 나는 동안에는 살짝 떠올라(위로 몇 px, 그림자가 넓고 옅어짐) 화면 위를 지나가는 깊이를 낸다. 기울이지 않는다.
  * 닻은 날아가는 동안에도 움직일 수 있다(스크롤) — 곡선의 끝을 매 프레임 지금 닻으로 다시 잡는다.
  */
 export interface Anchor { x: number; y: number; size: number }
@@ -37,7 +37,6 @@ export class MarkMotion {
   size = 0;
   #flight: Flight | null = null;
   #placed = false;
-  #tilt = 0;
   #last: { x: number; y: number; time: number } | null = null;
 
   constructor(
@@ -62,7 +61,6 @@ export class MarkMotion {
       if (!this.reduced) this.body.animate([{ opacity: 0, transform: "translateY(10px) scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 560, easing: "cubic-bezier(.2,0,0,1)" });
     }
     let lift = 0;
-    let heading = 0;
     const flight = this.#flight;
     if (flight) {
       if (flight.start < 0) {
@@ -88,7 +86,6 @@ export class MarkMotion {
       this.y = u * u * flight.from.y + 2 * u * p * cy + p * p * anchor.y;
       this.size = flight.from.size + (anchor.size - flight.from.size) * p;
       lift = Math.sin(Math.PI * p);
-      if (this.#last) heading = clamp(((this.x - this.#last.x) / Math.max(now - this.#last.time, 1)) * 4, -6, 6);
       if (t >= 1) { this.#flight = null; delete this.mark.dataset.flying; }
     } else {
       // 닻이 움직이면(스크롤 · 타이핑) 미끄러지듯 따라간다. 프레임 간격으로 정해 화면이 버벅여도 늦게 따라오지 않는다.
@@ -97,12 +94,10 @@ export class MarkMotion {
       this.y += (anchor.y - this.y) * follow;
       this.size += (anchor.size - this.size) * follow;
     }
-    // 기울기는 바로 따르지 않고 천천히 따라간다. 내려앉으면 0으로 돌아온다.
-    if (!this.reduced) this.#tilt += (heading - this.#tilt) * settle(now - (this.#last?.time ?? now), 120);
     this.#last = { x: this.x, y: this.y, time: now };
     this.mark.style.width = `${this.size}px`;
     this.mark.style.height = `${this.size}px`;
-    this.mark.style.transform = `translate(${this.x - this.size / 2}px, ${this.y - this.size / 2}px) rotate(${this.#tilt.toFixed(2)}deg)`;
+    this.mark.style.transform = `translate(${this.x - this.size / 2}px, ${this.y - this.size / 2}px)`;
     this.mark.style.setProperty("--lift", lift.toFixed(3));
     this.lift.style.transform = lift > 0.001 ? `translateY(${(-lift * 6).toFixed(2)}px) scale(${(1 + lift * 0.05).toFixed(4)})` : "none";
   }

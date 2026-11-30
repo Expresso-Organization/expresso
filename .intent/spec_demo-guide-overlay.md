@@ -29,8 +29,8 @@ date: 2026-11-30
 재사용: `LogoMark`의 도형(컵 원 · 크레마 채움 · 손잡이 원호, 색 토큰 `--ex-accent` · `--ex-accent-soft`), assistant-ui가 붙이는 `data-slot` · 클래스 이름.
 
 - `features/demo-guide/DemoGuide.tsx`: 단계 상태 기계와 키 처리. 앱 레이아웃(`app/(app)/layout.tsx`)에 두어 홈 → 대화 이동에도 다시 마운트되지 않는다. 홈 첫 화면 입력창은 assistant-ui 밖이라 두 입력창 모두 DOM으로 다룬다. `createPortal`로 `document.body`에 그린다.
-- `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로, 얼굴 없음(요청자 결정). 출렁이는 크레마와 크레마 선, 김 세 줄, 볼 곳 쪽 기울기. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
-- `features/demo-guide/flight.ts`: 두 점 사이 비행. 낮은 2차 베지어 호, 표준 감속 곡선(.4,0,.2,1), 날 때 떠오름(--lift: 위로 6px · 그림자 확산), 4° 이내 기울기. 반동 · 늘어남 · 눌림 · 크레마 점 없음.
+- `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로(평평한 크레마), 얼굴 · 김 · 물결 없음(요청자 결정). 커피 높이(`--level`)만 바뀐다. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
+- `features/demo-guide/flight.ts`: 두 점 사이 비행. 낮은 2차 베지어 호, 표준 감속 곡선(.4,0,.2,1), 날 때 떠오름(--lift: 위로 6px · 그림자 확산), 기울기 없음. 반동 · 늘어남 · 눌림 · 크레마 점 없음.
 - `features/demo-guide/script.ts`: 시나리오 여섯 개(메뉴 이름 · 아이콘 · 말).
 - `features/demo-guide/DemoGuide.module.css`: 화면에는 선 · 칠을 더하지 않음(요청자 결정), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
 

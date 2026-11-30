@@ -51,7 +51,6 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
   const [running, setRunning] = useState(false);
   /** 열린 메뉴의 중심(컵 가운데). 닫혀 있으면 null. */
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const ripple = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   const stretch = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -72,16 +71,8 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     motion.current = new MarkMotion(mark.current!, stretch.current!, body.current!, reduced);
     let frame = 0;
     const tick = (now: number) => {
-      const scene = measure(phase.current);
-      if (scene.tap) Object.assign(ripple.current!.style, { left: `${scene.tap.x}px`, top: `${scene.tap.y}px` });
-      ripple.current!.dataset.on = scene.tap ? "true" : "false";
       setRunning(isRunning());
-      motion.current!.frame(now, scene.anchor);
-      const m = motion.current!;
-      const look = motion.current!.flying ? scene.anchor : scene.look;
-      const dx = look.x - m.x; const dy = look.y - m.y; const d = Math.hypot(dx, dy) || 1;
-      mark.current!.style.setProperty("--gx", (dx / Math.max(d, 60)).toFixed(3));
-      mark.current!.style.setProperty("--gy", (dy / Math.max(d, 60)).toFixed(3));
+      motion.current!.frame(now, measure(phase.current));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -193,7 +184,6 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
 
   return (
     <div className={styles.layer} data-hidden={state.hidden || undefined} data-phase={state.phase} aria-hidden={menu ? undefined : true}>
-      <div ref={ripple} className={styles.ripple}><span /></div>
       {menu ? (
         <>
           {/* 메뉴 밖을 누르면 닫는다. 보이는 칠은 없다. */}
@@ -228,14 +218,13 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
         className={styles.mark}
         data-mood={MOOD[state.phase]}
         data-clickable={clickable || undefined}
-        data-call={(picking && !menu) || undefined}
         data-open={menu ? true : undefined}
         // 입력창의 포커스를 빼앗지 않는다. 보내기 단계에서 마크를 눌러도 입력한 글이 그대로 간다.
         onPointerDown={event => event.preventDefault()}
         onClick={onMark}
       >
         <div ref={stretch} className={styles.stretch}>
-          <div ref={body} className={styles.body}><span className={styles.call} /><MarkCharacter /></div>
+          <div ref={body} className={styles.body}><MarkCharacter /></div>
         </div>
       </div>
     </div>
@@ -257,60 +246,43 @@ function typeInto(text: string) {
 const assistantCount = () => document.querySelectorAll('[data-slot="aui_assistant-message-root"]').length;
 const lastAssistant = () => [...document.querySelectorAll('[data-slot="aui_assistant-message-root"]')].at(-1) ?? null;
 
-interface Scene { anchor: Anchor; look: { x: number; y: number }; spot: { x: number; y: number; w: number; h: number; r: number } | null; tap: { x: number; y: number } | null }
-
-/** 단계마다 비출 곳, 마크가 앉을 곳, 마크가 볼 곳을 지금 화면에서 잰다. */
-function measure(phase: DemoPhase): Scene {
+/** 단계마다 마크가 앉을 곳(닻)을 지금 화면에서 잰다. */
+function measure(phase: DemoPhase): Anchor {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const shell = composerBox();
   const inside = (x: number, y: number, size: number) => ({ x: Math.min(Math.max(x, size * 0.6), vw - size * 0.6), y: Math.min(Math.max(y, size * 0.6), vh - size * 0.6), size });
-  const spotOf = (element: Element | null, pad: number, radius: number) => {
+  // 대상의 윗변 오른쪽에 앉는다. 컵 바닥이 윗변(화면 밖이면 화면 위 끝)에 닿는다.
+  const perch = (element: Element | null, pad: number, size: number) => {
     if (!element) return null;
     const rect = element.getBoundingClientRect();
-    const top = Math.max(rect.top - pad, 8);
-    const bottom = Math.min(rect.bottom + pad, vh - 8);
-    return { x: rect.left - pad, y: top, w: rect.width + pad * 2, h: Math.max(bottom - top, 0), r: radius };
+    return inside(rect.right + pad - size * 0.62, Math.max(rect.top - pad, 8) - size * (MARK_SEAT - 0.5) + 3, size);
   };
-  const audience = { x: vw / 2, y: vh * 0.9 };
-  // 비춘 곳의 윗변 오른쪽에 앉는다. 컵 바닥이 윗변에 닿는다.
-  const perch = (spot: { x: number; y: number; w: number }, size: number) => inside(spot.x + spot.w - size * 0.62, spot.y - size * (MARK_SEAT - 0.5) + 3, size);
 
   if (phase === "type" && shell) {
     const input = composerInput();
-    const box = (input ?? shell).getBoundingClientRect();
-    const caret = input ? caretX(input) : box.left;
+    const caret = input ? caretX(input) : shell.getBoundingClientRect().left;
     const size = SIZE.small;
-    const top = shell.getBoundingClientRect().top;
-    return { anchor: inside(caret + size * 0.15, top - size * (MARK_SEAT - 0.5) + 6, size), look: { x: caret, y: box.top + box.height / 2 }, spot: spotOf(shell, 10, 30), tap: null };
+    return inside(caret + size * 0.15, shell.getBoundingClientRect().top - size * (MARK_SEAT - 0.5) + 6, size);
   }
   if (phase === "send" && shell) {
-    const send = sendButton() ?? shell;
-    const rect = send.getBoundingClientRect();
+    const rect = (sendButton() ?? shell).getBoundingClientRect();
     const size = SIZE.small;
-    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    return { anchor: inside(center.x - size * 0.42, center.y - size * 0.72, size), look: center, spot: spotOf(shell, 10, 30), tap: center };
+    return inside(rect.left + rect.width / 2 - size * 0.42, rect.top + rect.height / 2 - size * 0.72, size);
   }
   if (phase === "brew") {
-    const message = lastAssistant();
-    const rect = message?.getBoundingClientRect();
-    const size = SIZE.large;
-    const spot = spotOf(message, 14, 22);
-    if (rect && spot) return { anchor: perch(spot, size), look: { x: rect.left + rect.width * 0.3, y: Math.min(rect.bottom, vh - 120) }, spot, tap: null };
+    const anchor = perch(lastAssistant(), 14, SIZE.large);
+    if (anchor) return anchor;
   }
   if (phase === "look") {
-    const card = pickCard(lastAssistant());
-    const spot = spotOf(card, 12, 18);
-    if (card && spot) {
-      const rect = card.getBoundingClientRect();
-      return { anchor: perch(spot, SIZE.large), look: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, spot, tap: null };
-    }
+    const anchor = perch(pickCard(lastAssistant()), 12, SIZE.large);
+    if (anchor) return anchor;
   }
   // 소개 · 새 대화로 가는 중: 홈 로고나 대화 머리의 로고 옆에 나타난다.
   const logo = document.querySelector('[data-demo-slot="home-logo"]') ?? document.querySelector('section[aria-label="에이전트 채팅"] header');
   const rect = logo?.getBoundingClientRect();
-  if (rect && rect.width > 0) return { anchor: inside(rect.right + SIZE.large * 0.85, rect.top + rect.height / 2 - 6, SIZE.large), look: audience, spot: null, tap: null };
-  return { anchor: inside(vw / 2, vh * 0.36, SIZE.large), look: audience, spot: null, tap: null };
+  if (rect && rect.width > 0) return inside(rect.right + SIZE.large * 0.85, rect.top + rect.height / 2 - 6, SIZE.large);
+  return inside(vw / 2, vh * 0.36, SIZE.large);
 }
 
 let ruler: CanvasRenderingContext2D | null = null;
