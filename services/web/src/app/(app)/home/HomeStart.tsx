@@ -143,14 +143,14 @@ function HomeStartBody({ checkins, proposals, widgets }: { checkins: ReactNode; 
       <div className={styles.stage} data-leaving={pending || undefined}>
         <div className={styles.column}>
           <div className={styles.hero}>
-            <div className={styles.brand}>
+            <div className={styles.brand} data-demo-slot="home-logo">
               <LogoMark size={46} />
               <Wordmark size={38} />
             </div>
             <form ref={wrap} className={styles.composerWrap} onSubmit={submit} onFocus={() => setFocused(true)} onBlur={blur}>
               {/* 대화 화면의 입력창과 같은 이름 — 대화를 시작하는 이동에서 이 입력창이 대화 화면 아래 자리로 옮겨 간다. */}
               <ViewTransition name="agent-composer" share={{ [AGENT_CHAT_OPEN]: "composer-morph", [AGENT_CHAT_CLOSE]: "composer-return", default: "none" }} default="none">
-              <div className={styles.composer} data-expanded={expanded}>
+              <div className={styles.composer} data-expanded={expanded} data-demo-slot="home-composer">
                 {attached.length > 0 ? (
                   <div className={styles.attachedRow}>
                     {attached.map(({ context, label }) => (
