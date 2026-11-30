@@ -27,7 +27,7 @@ date: 2026-11-30
 - `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로, 얼굴 없음(요청자 결정). 출렁이는 크레마와 크레마 선, 김 세 줄, 볼 곳 쪽 기울기. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
 - `features/demo-guide/flight.ts`: 두 점 사이 곡선 비행. 2차 베지어, 속도에 따른 늘어남 · 기울기, 지나간 자리의 크레마 점. Web Animations API로 그린다.
 - `features/demo-guide/script.ts`: 대본. 말 세 개.
-- `features/demo-guide/DemoGuide.module.css`: 비추기 구멍(큰 그림자), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
+- `features/demo-guide/DemoGuide.module.css`: 비추기 선(대상 둘레 선 한 줄, 화면은 칠하지 않음 — 요청자 결정), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
 
 ## 버린 대안
 

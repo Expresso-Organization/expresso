@@ -2,11 +2,10 @@
 .layer { position:fixed; inset:0; z-index:2147483000; pointer-events:none; transition:opacity .3s ease; }
 .layer[data-hidden] { opacity:0; }
 
-/* 비추기: 구멍 바깥을 큰 그림자로 어둡게 한다. 구멍 둘레에 크레마 선 한 줄. */
+/* 비추기: 대상 둘레에 크레마 선 한 줄만 긋는다. 화면은 칠하지 않는다. */
 .hole { position:fixed; left:50%; top:50%; width:0; height:0; border-radius:18px;
-  box-shadow:0 0 0 2px rgb(224 180 134 / 0), 0 0 0 200vmax rgb(24 16 11 / 0);
-  transition:box-shadow .55s ease; }
-.layer[data-dim="true"] .hole { box-shadow:0 0 0 2px rgb(224 180 134 / .9), 0 0 0 200vmax rgb(24 16 11 / .56); }
+  box-shadow:0 0 0 2px rgb(224 180 134 / 0); transition:box-shadow .55s ease; }
+.layer[data-dim="true"] .hole { box-shadow:0 0 0 2px rgb(224 180 134 / .9); }
 
 /* 누를 곳의 물결. 마크가 두드리는 순간(46%)에 퍼진다. */
 .ripple { position:fixed; width:0; height:0; opacity:0; transition:opacity .2s ease; }
