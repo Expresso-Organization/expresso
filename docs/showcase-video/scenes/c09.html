@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>c09 · 모이는 부품 → Expresso 2.0</title>
+<title>c09 · 하나의 대화 → Expresso 2.0</title>
 <link rel="stylesheet" href="theme.css">
 <style>
   html, body { background: #e6ebf3; }
@@ -41,18 +41,11 @@
 const DURATION = 16.0;    // 79.993 → 95.993 (8마디)
 const tl = gsap.timeline({ paused: true });
 const sel = (s) => `[class*="${s.split("__")[0]}-module"][class*="__${s.split("__")[1]}"]`;
-const CARD = 'section[class*="DiagnosisCard-module"]';
-const reqName = (li) => (li.querySelector('[class*="__requirement"]').firstChild.textContent || "").trim();
 const fixDate = (h) => h.split("11월 23일").join("12월 4일");
-const WHITE = `[class*="__card"],[class*="__widget"]{background:#fff !important;box-shadow:0 30px 70px -24px rgba(22,34,58,.3) !important;border:0 !important}`;
-// 첫 화면 그림: 한 사람의 기록으로 만든 지면 중 하나(없으면 앞서 찍은 지면)
-const THUMBS = ["look-tech"];
-const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const B = 60 / 117.45;    // 한 박
 
 const ready = (async () => {
   await document.fonts.ready;
-  // ── 0 ~ 3.0 · 흰 공간에 여러 요청 · Expresso AI의 답 · UI가 떠 있고, 카메라가 그 사이로 들어간다 ──
-  // 모두 실제 대화의 말풍선 · 답 · 카드다. 위치는 원근으로 직접 투영한다(카메라가 앞으로 나아가면 먼 것은 가운데에 작게 모여 있다가 커지며 옆으로 비켜 지난다).
   F.bg(tl, "#ffffff", 0);
   const cm = Chat.messages("commitment-tall");
   const gm = Chat.messages("goal-chat-tall");
@@ -61,12 +54,16 @@ const ready = (async () => {
   const tm = Chat.messages("tech-chat-tall");
   const hideStale = (root) => root.querySelectorAll("li *").forEach((e) => { if (e.children.length === 0 && /^D-\d+$/.test(e.textContent.trim())) e.style.visibility = "hidden"; });
   const bubble = (m) => m.querySelector(".aui-user-message-content").outerHTML;
+  const STRIP = '[data-slot="aui_chain-of-thought"],[class*="__belowParts"],[data-slot="aui_assistant-message-footer"]';
   // Expresso AI의 답: 이름과 글만(작업 내역 · 카드는 뺀다)
-  const reply = (m) => {
-    const c = m.cloneNode(true);
-    c.querySelectorAll('[data-slot="aui_chain-of-thought"],[class*="__belowParts"],[data-slot="aui_assistant-message-footer"]').forEach((e) => e.replaceWith());
-    return fixDate(c.outerHTML);
+  const reply = (m) => { const c = m.cloneNode(true); c.querySelectorAll(STRIP).forEach((e) => e.remove()); return fixDate(c.outerHTML); };
+  // Expresso AI의 답: 이름과 카드만(글 · 작업 내역은 뺀다)
+  const cardReply = (m, cards) => {
+    const id = m.querySelector('[class*="AgentChat-module"][class*="__identity"]');
+    return `<div data-slot="aui_assistant-message-root" data-role="assistant" class="ex-a">${id ? id.outerHTML : ""}<div class="ex-parts">${cards.join("")}</div></div>`;
   };
+
+  // ── 실제 대화에서 꺼낸 부품 ──
   const diag = cm[5].querySelector('section[class*="DiagnosisCard-module"]').cloneNode(true);
   const dUl = diag.querySelector("ul");
   dUl.replaceChildren(...[...dUl.children].slice(0, 4));
@@ -77,148 +74,190 @@ const ready = (async () => {
   const mats = tm[2].querySelector(sel("RecordDraftCard__card")).cloneNode(true);
   const mUl = mats.querySelector("ul");
   if (mUl) mUl.replaceChildren(...[...mUl.children].slice(0, 4));
-  // 목표 장면(c02)에서 쓴 여러 직군의 목표 — README에 적은 직접 쓴 문장
-  const GOALS = ["프론트엔드 개발자로 첫 직장을 구하고 있어요.", "마케터에서 서비스 기획자로 옮기고 싶어요.", "ML 엔지니어로 연구실 밖 경험을 쌓고 싶어요.", "플랫폼 엔지니어로 다음 회사를 찾고 있어요."];
-  // 공간감: 카드 · 말풍선 · 답 모두 바닥에 그림자를 드리운다. Expresso AI의 답은 흰 면 위에
-  const CARD = `[class*="__card"],[class*="__part"],[class*="__proposalCard"]{background:#fff !important;box-shadow:0 34px 70px -28px rgba(22,34,58,.34),0 6px 16px -8px rgba(22,34,58,.12) !important}
-    .aui-user-message-content{box-shadow:0 22px 44px -20px rgba(22,34,58,.32),0 4px 10px -6px rgba(22,34,58,.12)}
-    [data-slot="aui_assistant-message-root"]{background:#fff;border-radius:16px;padding:16px 18px 8px;box-shadow:0 30px 60px -26px rgba(22,34,58,.3),0 5px 14px -8px rgba(22,34,58,.1);margin:0 !important}`;
+  const saved = fixDate(im[6].querySelector(sel("SavedRecordCard__card")).outerHTML);
+  const design = tm[7].querySelector(sel("BrewDesignCard__card")).outerHTML;
+
+  // 공간감: 카드 · 말풍선 · 답 모두 바닥에 그림자를 드리운다
+  const SHADOW = `[class*="__card"],[class*="__part"],[class*="__proposalCard"],section[class*="DiagnosisCard-module"]{background:#fff !important;box-shadow:0 34px 70px -28px rgba(22,34,58,.34),0 6px 16px -8px rgba(22,34,58,.12) !important}
+    .aui-user-message-content{box-shadow:0 22px 44px -20px rgba(22,34,58,.32),0 4px 10px -6px rgba(22,34,58,.12)}`;
+  const CARD = SHADOW + `[data-slot="aui_assistant-message-root"]{background:#fff;border-radius:16px;padding:16px 18px 8px;box-shadow:0 30px 60px -26px rgba(22,34,58,.3),0 5px 14px -8px rgba(22,34,58,.1);margin:0 !important}`;
   // 바탕: 가운데는 밝고 가장자리로 갈수록 그늘지는 공간(토큰의 light → mist)
   const bgEl = document.createElement("div");
   bgEl.style.cssText = "position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 70% 62% at 50% 46%, #ffffff 0%, #f7fafe 38%, #e6ebf3 78%, #d9dfe9 100%)";
   document.querySelector(".stage").appendChild(bgEl);
-  tl.set(bgEl, { autoAlpha: 1 }, 0);   // 끝 화면 바탕이 덮을 때까지 그대로 둔다
-  // [스냅숏, html, 폭(CSS px), 세계 좌표 X, Y, Z]
+  tl.set(bgEl, { autoAlpha: 1 }, 0);
+
+  // ── 떠 있는 대화들: 앞 장면들의 실제 말풍선 · 답 · 카드(착지할 한 대화에 들어가는 것은 뺀다) ──
+  const GOALS = ["프론트엔드 개발자로 첫 직장을 구하고 있어요.", "마케터에서 서비스 기획자로 옮기고 싶어요.", "ML 엔지니어로 연구실 밖 경험을 쌓고 싶어요.", "플랫폼 엔지니어로 다음 회사를 찾고 있어요."];
   const ITEMS = [
-    ["goal-chat-tall", bubble(gm[0]), 520, 430, -250, 900],
-    ["interview-tall", reply(im[2]), 560, -520, 180, 1150],
-    ["goal-chat-tall", Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__card")), 520, 560, 330, 1400],
-    ["commitment-tall", bubble(cm[4]), 420, -470, -300, 1600],
-    ["commitment-tall", diag.outerHTML, 560, -620, 260, 1900],
-    ["portfolio-chat-tall", bubble(pm[0]), 520, 520, -330, 2100],
-    ["commitment-tall", jobs.outerHTML, 560, 600, 300, 2350],
-    ["portfolio-chat-tall", reply(pm[1]), 560, -560, -260, 2550],
-    ["interview-tall", bubble(im[1]), 200, 380, -60, 2700],
-    ["commitment-tall", Snap.partHtml("commitment-tall", sel("CommitmentCard__card")), 560, -480, 330, 2950],
-    ["commitment-tall", bubble(cm[6]), 520, 520, -290, 3150],
-    ["tech-chat-tall", mats.outerHTML, 520, 620, 280, 3400],
-    ["interview-tall", reply(im[4]), 560, -600, -220, 3600],
-    ["home-checkin", fixDate(Snap.partHtml("home-checkin", sel("home-start__proposalCard"))), 480, 520, -300, 3850],
-    ["interview-tall", fixDate(Snap.partHtml("interview-tall", sel("SavedRecordCard__card"))), 540, -560, 300, 4100],
-    ["commitment-tall", bubble(cm[12]), 600, 480, 260, 4350],
-    ["commitment-tall", reply(cm[13]), 560, -470, -280, 4600],
-    ["portfolio-chat-tall", bubble(pm[2]), 360, 420, -250, 4850],
-    // 더 촘촘하게: 같은 대화들의 다른 말과 답
-    ["goal-chat-tall", bubble(gm[2]), 300, 0, 0, 0],
-    ["goal-chat-tall", reply(gm[3]), 560, 0, 0, 0],
-    ["commitment-tall", reply(cm[3]), 560, 0, 0, 0],
-    ["commitment-tall", bubble(cm[8]), 300, 0, 0, 0],
-    ["interview-tall", reply(im[0]), 440, 0, 0, 0],
-    ["interview-tall", bubble(im[3]), 560, 0, 0, 0],
-    ["interview-tall", bubble(im[5]), 560, 0, 0, 0],
-    ["portfolio-chat-tall", reply(pm[3]), 520, 0, 0, 0],
-    // 목표 장면에서 쓴 여러 직군의 목표(README에 적은 직접 쓴 문장)
-    ...GOALS.map((g) => ["goal-chat-tall", bubble(gm[0]).replace(/>[^<]*내년 상반기에[^<]*</, `>${g}<`), 480, 0, 0, 0]),
+    ["goal-chat-tall", bubble(gm[0]), 520],
+    ["interview-tall", reply(im[2]), 560],
+    ["goal-chat-tall", Snap.partHtml("goal-chat-tall", sel("RecordDraftCard__card")), 520],
+    ["commitment-tall", Snap.partHtml("commitment-tall", sel("CommitmentCard__card")), 560],
+    ["commitment-tall", bubble(cm[6]), 520],
+    ["tech-chat-tall", mats.outerHTML, 520],
+    ["interview-tall", reply(im[4]), 560],
+    ["home-checkin", fixDate(Snap.partHtml("home-checkin", sel("home-start__proposalCard"))), 480],
+    ["commitment-tall", bubble(cm[12]), 600],
+    ["commitment-tall", reply(cm[13]), 560],
+    ["portfolio-chat-tall", bubble(pm[2]), 360],
+    ["goal-chat-tall", bubble(gm[2]), 300],
+    ["goal-chat-tall", reply(gm[3]), 560],
+    ["commitment-tall", bubble(cm[8]), 300],
+    ["interview-tall", reply(im[0]), 440],
+    ["interview-tall", bubble(im[3]), 560],
+    ["interview-tall", bubble(im[1]), 200],
+    ["portfolio-chat-tall", reply(pm[3]), 520],
+    ...GOALS.map((g) => ["goal-chat-tall", bubble(gm[0]).replace(/>[^<]*내년 상반기에[^<]*</, `>${g}<`), 480]),
   ];
   // 섞는다: 말풍선 · 답 · 카드가 고르게 섞이도록 고정된 순서로
   const ORDER = ITEMS.map((_, i) => i).sort((a, b) => ((a * 7919) % 31) - ((b * 7919) % 31));
   const MIX = ORDER.map((i) => ITEMS[i]);
-  ITEMS.length = 0;
-  ITEMS.push(...MIX);
   const FOC = 1300;                 // 초점 거리: 카메라에서 이만큼 떨어진 것이 CSS px 그대로의 크기
-  const objs = [];
-  // 자리: 깊이마다 방향을 황금각(137.5°)씩 돌려, 앞뒤 요소가 화면에서 겹치지 않게 한다(표의 X · Y · Z는 쓰지 않고 순번으로 정한다)
   const GOLD = 137.508 * Math.PI / 180;
-  ITEMS.forEach((it, i) => {
+  const objs = [];
+  // 자리: 깊이마다 방향을 황금각씩 돌려 앞뒤 요소가 겹치지 않게, 첫 화면부터 화면 가장자리까지 채운다
+  for (let i = 0; i < MIX.length; i++) {
+    const [snap, html, w] = MIX[i];
     const a = 0.6 + i * GOLD;
-    const R = [460, 680, 900][i % 3];
-    it[3] = Math.round(Math.cos(a) * R);
-    it[4] = Math.round(Math.sin(a) * R * 0.62);
-    it[5] = 1150 + i * 150;
-  });
-  for (const [snap, html, w, X, Y, Z] of ITEMS) {
+    const R = [560, 780, 1000][i % 3];
+    const X = Math.round(Math.cos(a) * R), Y = Math.round(Math.sin(a) * R * 0.6), Z = 760 + i * 125;
     const P = await F.part(snap, `<div class="float" style="width:${w}px;display:flex;flex-direction:column">${html}</div>`, { width: w + 60, height: 900, pad: 30, css: CARD });
-    const el = P.root.querySelector(".float");
-    const r = el.getBoundingClientRect();
+    const r = P.root.querySelector(".float").getBoundingClientRect();
     gsap.set(P.host, { autoAlpha: 1, opacity: 0 });
     objs.push({ P, X, Y, Z, cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
   }
-  // ── 한 대화: 카메라가 마지막에 내려앉을 실제 대화 한 쌍(요청 → Expresso AI의 답) ──
-  const PAIR_Z = 2600, LAND_D = 760;                                 // 이 깊이에 놓고, 이 거리까지 다가가 멈춘다
-  const pairHtml = [pm[0], (() => { const c = pm[1].cloneNode(true); c.querySelectorAll('[data-slot="aui_chain-of-thought"],[class*="__belowParts"],[data-slot="aui_assistant-message-footer"]').forEach((e) => e.replaceWith()); return c; })()];
-  const Pp = await Chat.thread("portfolio-chat-tall", pairHtml, { width: 640, height: 700, css: CARD });
-  const pcol = Pp.root.querySelector(".chat-col");
-  const pr = pcol.getBoundingClientRect();
-  gsap.set(Pp.host, { autoAlpha: 1, opacity: 0 });
-  const pair = { P: Pp, X: 0, Y: -20, Z: PAIR_Z, cx: pr.left + pr.width / 2, cy: pr.top + pr.height / 2, pair: true };
-  objs.push(pair);
-  // 다가가 멈췄을 때 답이 흘러나오게, 그 전엔 답의 글을 감춰 둔다(이름표만 보인다)
-  const pairMd = Pp.root.querySelector(".aui-md");
-  const pairWords = pairMd ? Chat.stream(tl, pairMd, 6.35, 1.3) : [];
 
-  // ── 카메라: 떠 있는 대화들 사이를 천천히 지나 한 대화 앞에 내려앉는다 ──
+  // ── 하나의 대화: 공고 찾기 → 진단 → 기록 → 포트폴리오(같은 예시 계정 문가령의 실제 대화들에서) ──
+  const threadEls = [
+    pm[0].outerHTML,                                             // 공고부터 같이 찾아 줘
+    cardReply(cm[9], [jobs.outerHTML]),                          // 찾은 공고
+    cm[4].outerHTML,                                             // 뭐가 부족한지 봐 주세요
+    cardReply(cm[5], [diag.outerHTML]),                          // 진단 카드
+    im[5].outerHTML,                                             // 인터뷰 답
+    cardReply(im[6], [saved]),                                   // 저장된 기록
+    cardReply(tm[7], [design]),                                  // 고른 디자인 · 만든 첫 화면
+  ];
+  const TW = 640;
+  const T = await Chat.thread("portfolio-chat-tall", threadEls, { width: TW, height: 3600, gap: 30, css: SHADOW + `
+    .ex-parts{display:flex;flex-direction:column;gap:14px;margin-top:10px}` });
+  const tcol = T.root.querySelector(".chat-col");
+  const msgs = [...tcol.children];
+  const [mJobQ, mJob, mDiagQ, mDiag, mRecQ, mRec, mPf] = msgs;
+  const box = (el) => { const r = el.getBoundingClientRect(); return { t: r.top, b: r.bottom }; };
+  const colR = tcol.getBoundingClientRect();
+  gsap.set(T.host, { autoAlpha: 1, opacity: 0 });
+  // 날기 동안에는 첫 말풍선만 보인다(빈 카드가 지나가지 않게)
+  gsap.set(msgs.slice(1), { opacity: 0 });
+  const LAND_D = 800, PAIR_Z = 2400;
+  const SL = FOC / LAND_D;          // 내려앉았을 때의 배율
+  const thr = { y: (box(mJobQ).t + box(mJobQ).b) / 2, k: 1 };
+  const pair = { P: T, X: 0, Y: 0, Z: PAIR_Z, cx: colR.left + colR.width / 2, pair: true };
+  objs.push(pair);
+  // 한 단계(위 요소 ~ 아래 요소)가 화면에 들어오는 초점: 길면 아래 요소의 끝이 화면 아래쪽에 오게
+  const focusOf = (top, bot) => {
+    const t = box(top).t, b = box(bot).b, h = (1080 - 150) / SL;
+    return b - t <= h ? (t + b) / 2 : b - h / 2;
+  };
+
+  // ── 카메라 ──
   const cam = { z: 0 };
-  const look = { f: 0 };          // 0: 떠다님, 1: 한 대화에 초점(주변은 흐리고 옅게)
-  const veil = { v: 0 };          // 문장이 떠오를 때 공간이 한 겹 물러난다
+  const look = { f: 0 };            // 0: 떠다님, 1: 한 대화에 초점(주변은 흐리고 옅게)
+  const veil = { v: 0 };            // 문장이 떠오를 때 공간이 한 겹 물러난다
   const draw = () => {
     for (const o of objs) {
       const d = o.Z - cam.z;
       if (d < 120) { o.P.host.style.opacity = 0; continue; }
-      const s = FOC / d;
-      const sx = 960 + o.X * s, sy = 540 + o.Y * s;
-      const far = Math.min(1, Math.max(0, (5400 - d) / 1500));
+      const s0 = FOC / d;
+      const far = Math.min(1, Math.max(0, (4300 - d) / 1100));
       const near = Math.min(1, Math.max(0, (d - 180) / 320));
-      // 깊이 흐림 + 초점 흐림(한 대화를 볼 때 나머지는 거리만큼 흐려진다)
-      const depthBlur = Math.max(0, (d - 2600) / 1100) * 1.6;
-      const focusBlur = o.pair ? 0 : look.f * Math.min(7, Math.abs(d - LAND_D) / 220 + 2.4);
-      const blur = depthBlur * (1 - look.f) + focusBlur + veil.v * (o.pair ? 0 : 2.5);
-      let op = far * near;
-      // 한 대화보다 앞(카메라 쪽)에 있는 것은 초점을 맞출 때 비켜 사라진다
-      const front = d < LAND_D + 260 ? 1 : 0;
-      if (!o.pair) op *= 1 - look.f * (front ? 0.95 : 0.5) - veil.v * 0.25;
-      else op *= 1 - pairOut.o;
+      const depthBlur = Math.max(0, (d - 2200) / 1000) * 1.6;
+      let op = far * near, blur, s, cy;
+      if (o.pair) {
+        s = s0 * thr.k; cy = thr.y;
+        blur = depthBlur * (1 - look.f) + veil.v * 6;
+        op *= 1 - veil.v;
+      } else {
+        s = s0; cy = o.cy;
+        const front = d < LAND_D + 260 ? 1 : 0;
+        blur = depthBlur * (1 - look.f) + look.f * Math.min(7, Math.abs(d - LAND_D) / 220 + 2.4) + veil.v * 3;
+        op *= 1 - look.f * (front ? 0.97 : 0.55) - veil.v * 0.3;
+      }
+      const sx = 960 + o.X * s0, sy = 540 + o.Y * s0;
       o.P.host.style.opacity = String(Math.max(0, op));
       o.P.host.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none";
-      const k = o.pair ? 1 + pairOut.o * 0.06 : 1;
-      o.P.host.style.transform = `translate(${sx - o.cx * s * k}px, ${sy - o.cy * s * k}px) scale(${s * k})`;
+      o.P.host.style.transform = `translate(${sx - o.cx * s}px, ${sy - cy * s}px) scale(${s})`;
       o.P.host.style.zIndex = String(100 + Math.round((6000 - d) / 10));
     }
   };
-  const pairOut = { o: 0 };
-  // 0 ~ 6.4 떠다니며 나아가다 한 대화 앞에서 천천히 멈춘다
-  tl.fromTo(cam, { z: 0 }, { z: PAIR_Z - LAND_D, duration: 6.4, ease: "sine.inOut", immediateRender: false, onUpdate: draw }, 0);
-  tl.fromTo(look, { f: 0 }, { f: 1, duration: 1.6, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 4.9);
-  // 답을 읽을 동안 아주 조금 더 다가간다
-  tl.to(cam, { z: PAIR_Z - LAND_D + 70, duration: 1.6, ease: "sine.inOut", onUpdate: draw }, 6.4);
-  // 8.0 · 한 대화가 물러나고, 공간 위로 문장이 떠오른다(공간은 계속 천천히 흐른다)
-  tl.fromTo(pairOut, { o: 0 }, { o: 1, duration: 0.6, ease: "power2.in", immediateRender: false, onUpdate: draw }, 7.95);
-  tl.fromTo(look, { f: 1 }, { f: 0.35, duration: 1.2, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 8.0);
-  tl.fromTo(veil, { v: 0 }, { v: 1, duration: 1.0, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 8.0);
-  tl.to(cam, { z: PAIR_Z - LAND_D + 380, duration: 5.0, ease: "none", onUpdate: draw }, 8.0);
-  draw();
+  // 0 ~ 3.9 · 떠 있는 대화들 사이를 지나 한 대화 앞에서 멈춘다(앞 장면에서 이어지는 속도로 들어와 천천히 선다)
+  tl.fromTo(cam, { z: 0 }, { z: PAIR_Z - LAND_D, duration: 3.9, ease: "power2.out", immediateRender: false, onUpdate: draw }, 0);
+  tl.fromTo(look, { f: 0 }, { f: 1, duration: 1.5, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, 2.4);
 
-  // ── 8.3 ~ 11.3 · 문장 · Expresso Agent(공간 위, 어두운 글씨) ──
-  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], 8.35, 2.85, { size: 92, y: -60, z: 2000 });
+  // ── 3.9 ~ 9.6 · 한 대화가 이어진다: 공고 → 진단 → 기록 → 포트폴리오(단계마다 세 박) ──
+  const STEP = 3 * B;
+  const scrollTo = (y, at, dur = 0.8) => tl.to(thr, { y, duration: dur, ease: "power3.inOut", onUpdate: draw }, at);
+  const reveal = (el, at) => tl.fromTo(el, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.6, ease: "expo.out", immediateRender: false }, at);
+  const userIn = (el, at) => tl.fromTo(el, { opacity: 0, y: 22, x: 30 }, { opacity: 1, y: 0, x: 0, duration: 0.55, ease: "expo.out", immediateRender: false }, at);
+  const rows = (el, at) => { const li = [...el.querySelectorAll("li")]; if (li.length) { gsap.set(li, { opacity: 0 }); tl.fromTo(li, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "expo.out", stagger: 0.07, immediateRender: false }, at); } };
+  const t1 = 3.9, t2 = t1 + STEP, t3 = t2 + STEP, t4 = t3 + STEP;
+  // 공고
+  reveal(mJob, t1); rows(mJob, t1 + 0.15);
+  scrollTo(focusOf(mJobQ, mJob), t1 - 0.1, 0.9);
+  // 진단
+  userIn(mDiagQ, t2); reveal(mDiag, t2 + 0.3); rows(mDiag, t2 + 0.45);
+  scrollTo(focusOf(mDiagQ, mDiag), t2 - 0.15);
+  // 기록
+  userIn(mRecQ, t3); reveal(mRec, t3 + 0.3);
+  scrollTo(focusOf(mRecQ, mRec), t3 - 0.15);
+  // 포트폴리오: 고른 디자인으로 만든 첫 화면이 떠오르고, 그 화면으로 조금 다가간다
+  const pfCard = mPf.querySelector(sel("BrewDesignCard__card"));
+  const pfSay = mPf.querySelector(sel("BrewDesignCard__say"));
+  const pfView = mPf.querySelector('[class*="DesignChat-module"][class*="__view"]') || pfCard;
+  const pfRest = [...pfCard.children].filter((c) => c !== pfSay && !c.contains(pfView));
+  reveal(mPf, t4);
+  if (pfSay) Chat.stream(tl, pfSay, t4 + 0.15, 0.5);
+  gsap.set(pfView, { opacity: 0 });
+  tl.fromTo(pfView, { opacity: 0, y: 40, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.9, ease: "expo.out", immediateRender: false }, t4 + 0.4);
+  if (pfRest.length) Chat.rise(tl, pfRest, t4 + 0.7, 0.06);
+  scrollTo(focusOf(mPf, mPf), t4 - 0.15, 1.0);
+  const vb = box(pfView);
+  tl.to(thr, { y: (vb.t + vb.b) / 2, k: 1.12, duration: 9.6 - (t4 + 0.9), ease: "sine.inOut", onUpdate: draw }, t4 + 0.9);
+
+  // ── 9.6 ~ 10.4 · 물러나 한 줄기 대화 전체를 보고, 잠시 머문다 ──
+  const top = box(mJobQ).t, bot = box(mPf).b;
+  const tPull = 9.6;
+  tl.to(thr, { y: (top + bot) / 2, k: (1080 - 120) / ((bot - top) * SL), duration: 0.8, ease: "power3.inOut", onUpdate: draw }, tPull);
+
+  // ── 11.0 ~ 12.85 · 대화가 물러난 자리에 문장 · Expresso Agent ──
+  const tSt = 11.0;
+  tl.fromTo(veil, { v: 0 }, { v: 1, duration: 0.45, ease: "power2.inOut", immediateRender: false, onUpdate: draw }, tSt - 0.35);
+  F.statement(tl, ["채용공고 찾기부터 포트폴리오 제작까지", "하나의 <em>대화</em>에서"], tSt, 1.5, { size: 92, y: -60, z: 2000 });
   const agent = document.createElement("div");
   agent.className = "agent";
   agent.innerHTML = `<span class="vh-wm">Expre<em>ss</em>o <span class="lt">Agent</span></span>`;
   document.querySelector(".stage").appendChild(agent);
   gsap.set(agent, { autoAlpha: 0 });
-  tl.set(agent, { autoAlpha: 1 }, 8.95);
-  tl.fromTo(agent, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", immediateRender: false }, 8.95);
-  tl.to(agent, { opacity: 0, y: -20, duration: 0.35, ease: "power3.in" }, 11.15);
-  tl.set(agent, { autoAlpha: 0 }, 11.55);
+  tl.set(agent, { autoAlpha: 1 }, tSt + 0.45);
+  tl.fromTo(agent, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", immediateRender: false }, tSt + 0.45);
+  tl.to(agent, { opacity: 0, y: -20, duration: 0.35, ease: "power3.in" }, tSt + 1.45);
+  tl.set(agent, { autoAlpha: 0 }, tSt + 1.8);
 
-  // ── 11.4 ~ · 끝 화면 바탕: 오프닝의 바탕이 공간 위로 번지듯 부드럽게 덮는다 ──
+  // ── 12.85 ~ 13.6 · 끝 화면 바탕: 오프닝의 바탕이 가운데에서 둥글게 번져 공간을 덮는다(섞지 않아 탁해지지 않는다) ──
   const dusk = document.createElement("div");
   dusk.className = "dusk";
   document.querySelector(".stage").appendChild(dusk);
   gsap.set(dusk, { autoAlpha: 0 });
-  tl.fromTo(dusk, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.4, ease: "power2.inOut", immediateRender: false }, 11.4);
-  tl.fromTo(dusk, { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: DURATION - 11.4, ease: "none", immediateRender: false }, 11.4);
-  tl.set([...objs.map((o) => o.P.host), bgEl], { autoAlpha: 0 }, 12.9);
+  // 최종 발표 자료의 조리개 전환(clip-path 원)과 같은 문법: 테두리가 또렷한 원이 가운데에서 열린다
+  const iris = { r: 0 };
+  const setIris = () => { dusk.style.clipPath = `circle(${iris.r.toFixed(1)}px at 50% 50%)`; };
+  const tIris = 12.85;
+  tl.set(dusk, { autoAlpha: 1 }, tIris);
+  tl.fromTo(iris, { r: 0 }, { r: 1110, duration: 0.75, ease: "power3.inOut", immediateRender: false, onUpdate: setIris }, tIris);
+  tl.fromTo(dusk, { backgroundSize: "100% 100%" }, { backgroundSize: "112% 100%", duration: DURATION - tIris, ease: "none", immediateRender: false }, tIris);
+  tl.set([...objs.map((o) => o.P.host), bgEl], { autoAlpha: 0 }, tIris + 1.0);
 
-  // ── 12.5 ~ 16 · Expresso 2.0(바탕이 거의 덮인 뒤) ──
+  // ── 13.35 ~ 16 · Expresso 2.0 ──
   const end = document.createElement("div");
   end.className = "end";
   end.innerHTML = `<div class="wm"><span class="name">Expre<em>ss</em>o</span><span class="ver"><span class="d">2</span><span class="dot">.</span><span class="zero">0</span></span></div>`;
@@ -226,12 +265,14 @@ const ready = (async () => {
   const name = end.querySelector(".name");
   const ver = [...end.querySelectorAll(".ver span")];
   gsap.set(end, { autoAlpha: 0 });
-  tl.set(end, { autoAlpha: 1 }, 12.5);
-  tl.fromTo(name, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1.0, ease: "expo.out", immediateRender: false }, 12.5);
-  tl.fromTo(ver, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "expo.out", stagger: 0.08, immediateRender: false }, 13.05);
+  const tEnd = 13.35;
+  tl.set(end, { autoAlpha: 1 }, tEnd);
+  tl.fromTo(name, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 1.0, ease: "expo.out", immediateRender: false }, tEnd);
+  tl.fromTo(ver, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: "expo.out", stagger: 0.08, immediateRender: false }, tEnd + 0.55);
   gsap.set(ver, { yPercent: 110 });
-  tl.fromTo(end.querySelector(".wm"), { scale: 0.985 }, { scale: 1.015, duration: DURATION - 13.0, ease: "none", immediateRender: false }, 13.0);
+  tl.fromTo(end.querySelector(".wm"), { scale: 0.985 }, { scale: 1.015, duration: DURATION - tEnd, ease: "none", immediateRender: false }, tEnd);
 
+  draw();
   tl.set({}, {}, DURATION);
 })();
 
