@@ -1,8 +1,10 @@
 /**
  * 시연 진행 상태.
  *
+ * 오버레이는 관리자가 데모(더미) 계정으로 들어갔을 때만 그려진다(`DemoGuideGate`). 그 계정에서는 주소에 아무것도 없어도 켜진다.
+ * `?demo=0`이면 이 탭에서 끄고, `?demo=1`이면 처음부터 다시 켠다.
  * 홈은 첫 말을 보내면 주소가 `?chat=…`으로 바뀌며 대화 화면을 다시 마운트한다. 그래서 상태를 컴포넌트에만 두지 않고
- * 탭 안(sessionStorage)에 둔다. `?demo=1`로 열면 처음부터, `?demo=0`이면 끈다.
+ * 탭 안(sessionStorage)에 둔다.
  */
 export type DemoPhase =
   /** 마크가 나타나 기다린다. 마크를 누르면 시나리오 메뉴가 열린다. */
@@ -38,13 +40,17 @@ export const DEMO_STORAGE_KEY = "ex-demo-guide";
 const PHASES: readonly DemoPhase[] = ["intro", "open", "type", "send", "brew", "look"];
 const fresh = (mode: DemoMode = "auto"): DemoState => ({ scenario: null, phase: "intro", mode, hidden: false, sentAssistants: 0 });
 
-/** 주소와 저장된 상태로 시연을 켤지 정한다. 꺼져 있으면 null. */
+/** `?demo=0`으로 끈 탭에 남기는 값. 다시 마운트돼도 켜지지 않게 한다. */
+const OFF = "off";
+
+/** 주소와 저장된 상태로 시연을 켤지 정한다. 꺼져 있으면 null. 저장된 것도 끈 기록도 없으면 처음부터 켠다. */
 export function readDemoState(search: string, storage: DemoStorage | null): DemoState | null {
   const flag = new URLSearchParams(search).get("demo");
-  if (flag === "0") { storage?.removeItem(DEMO_STORAGE_KEY); return null; }
-  const saved = parse(storage?.getItem(DEMO_STORAGE_KEY) ?? null);
-  // 다시 켜도 고른 재생 방식은 이어 받는다.
-  if (flag !== null) { const state = fresh(saved?.mode); storage?.setItem(DEMO_STORAGE_KEY, JSON.stringify(state)); return state; }
+  if (flag === "0") { storage?.setItem(DEMO_STORAGE_KEY, OFF); return null; }
+  const raw = storage?.getItem(DEMO_STORAGE_KEY) ?? null;
+  const saved = parse(raw);
+  // ?demo=1로 다시 켜도 고른 재생 방식은 이어 받는다.
+  if (flag !== null || (raw !== OFF && !saved)) { const state = fresh(saved?.mode); storage?.setItem(DEMO_STORAGE_KEY, JSON.stringify(state)); return state; }
   return saved;
 }
 
