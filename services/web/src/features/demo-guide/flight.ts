@@ -38,6 +38,8 @@ export class MarkMotion {
   #flight: Flight | null = null;
   #placed = false;
   #last: { x: number; y: number; time: number } | null = null;
+  /** 발표자가 끌고 있는가. 끄는 동안은 닻을 바로 따라가고 살짝 떠 있다. */
+  held = false;
 
   constructor(
     private readonly mark: HTMLElement,
@@ -89,7 +91,7 @@ export class MarkMotion {
       if (t >= 1) { this.#flight = null; delete this.mark.dataset.flying; }
     } else {
       // 닻이 움직이면(스크롤 · 타이핑) 미끄러지듯 따라간다. 프레임 간격으로 정해 화면이 버벅여도 늦게 따라오지 않는다.
-      const follow = this.reduced ? 1 : settle(now - (this.#last?.time ?? now), 90);
+      const follow = this.reduced || this.held ? 1 : settle(now - (this.#last?.time ?? now), 90);
       this.x += (anchor.x - this.x) * follow;
       this.y += (anchor.y - this.y) * follow;
       this.size += (anchor.size - this.size) * follow;
@@ -98,6 +100,7 @@ export class MarkMotion {
     this.mark.style.width = `${this.size}px`;
     this.mark.style.height = `${this.size}px`;
     this.mark.style.transform = `translate(${this.x - this.size / 2}px, ${this.y - this.size / 2}px)`;
+    if (this.held) lift = 0.5;
     this.mark.style.setProperty("--lift", lift.toFixed(3));
     this.lift.style.transform = lift > 0.001 ? `translateY(${(-lift * 6).toFixed(2)}px) scale(${(1 + lift * 0.05).toFixed(4)})` : "none";
   }
