@@ -7,32 +7,35 @@ const memory = () => { const rows = new Map<string, string>(); return { rows, ge
 const at = (scenario: number | null, phase: DemoState["phase"], mode: DemoState["mode"] = "auto"): DemoState => ({ scenario, phase, mode, hidden: false, sentAssistants: 0 });
 
 describe("시연 켜기와 이어가기", () => {
-  it("주소에 demo가 없고 저장된 상태도 없으면 끈다", () => {
-    expect(readDemoState("?chat=abc", memory())).toBeNull();
-  });
-  it("?demo=1이면 처음부터 시작하고, 주소가 바뀌어 다시 마운트돼도 저장된 단계를 이어 받는다", () => {
+  it("데모 계정에서는 주소에 아무것도 없어도 처음부터 켠다", () => {
     const storage = memory();
-    expect(readDemoState("?demo=1", storage)).toEqual(at(null, "intro"));
+    expect(readDemoState("?chat=abc", storage)).toEqual(at(null, "intro"));
+    expect(storage.rows.has(DEMO_STORAGE_KEY)).toBe(true);
+  });
+  it("주소가 바뀌어 다시 마운트돼도 저장된 단계를 이어 받는다", () => {
+    const storage = memory();
     const sent: DemoState = { ...at(1, "send", "manual"), sentAssistants: 2 };
     writeDemoState(sent, storage);
     expect(readDemoState("?chat=abc", storage)).toEqual(sent);
   });
-  it("?demo=1로 다시 켜도 고른 재생 방식은 이어 받는다", () => {
+  it("?demo=1로 다시 켜면 처음부터, 고른 재생 방식은 이어 받는다", () => {
     const storage = memory();
     writeDemoState(at(2, "look", "manual"), storage);
     expect(readDemoState("?demo=1", storage)).toEqual(at(null, "intro", "manual"));
   });
-  it("?demo=0이면 끄고 저장된 상태를 지운다. 깨진 저장값은 무시한다", () => {
+  it("?demo=0이면 이 탭에서 끄고, 다시 마운트돼도 꺼져 있다가 ?demo=1로 다시 켠다", () => {
     const storage = memory();
-    readDemoState("?demo=1", storage);
+    readDemoState("", storage);
     expect(readDemoState("?demo=0", storage)).toBeNull();
-    expect(storage.rows.has(DEMO_STORAGE_KEY)).toBe(false);
-    storage.setItem(DEMO_STORAGE_KEY, "{\"scenario\":0,\"phase\":\"fly\"}");
-    expect(readDemoState("", storage)).toBeNull();
-    storage.setItem(DEMO_STORAGE_KEY, "{\"scenario\":null,\"phase\":\"type\"}");
-    expect(readDemoState("", storage)).toBeNull();
-    storage.setItem(DEMO_STORAGE_KEY, "{");
-    expect(readDemoState("", storage)).toBeNull();
+    expect(readDemoState("?chat=abc", storage)).toBeNull();
+    expect(readDemoState("?demo=1", storage)).toEqual(at(null, "intro"));
+  });
+  it("깨진 저장값은 버리고 처음부터 켠다", () => {
+    const storage = memory();
+    for (const broken of ["{\"scenario\":0,\"phase\":\"fly\"}", "{\"scenario\":null,\"phase\":\"type\"}", "{"]) {
+      storage.setItem(DEMO_STORAGE_KEY, broken);
+      expect(readDemoState("", storage)).toEqual(at(null, "intro"));
+    }
   });
 });
 
