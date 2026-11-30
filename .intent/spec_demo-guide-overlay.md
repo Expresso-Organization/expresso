@@ -19,6 +19,11 @@ date: 2026-11-30
 - [ ] 오버레이는 마크 말고는 포인터를 가로채지 않는다(`pointer-events: none`). 발표자는 실제 단추를 그대로 누른다. 소개 · 보내기 · 카드 비추기 단계에서는 마크를 누르면 `→`와 같이 다음으로 간다(요청자의 말: 「오버레이를 띄워서 그걸 클릭하게 하자」).
 - [ ] `prefers-reduced-motion: reduce`에서는 날기 · 튀기 · 김을 끄고 위치만 바꾼다.
 
+- [ ] 마크를 누르면(소개 · 카드 단계) 컵 가운데에서 화면 가운데 쪽으로 반원 부채꼴 메뉴를 연다. 항목이 가장자리 밖으로 나가면 부채꼴을 돌리고, 그래도 남으면 안으로 밀어 넣는다. 첫 시나리오가 위에 온다.
+- [ ] 시나리오를 고르면 `open` 단계에서 「새 대화」와 같은 이동(`AGENT_CHAT_CLOSE`)으로 홈 첫 화면에 가고, 홈 입력창이 뜨면 타이핑한다. 재생 방식(`mode`: auto · manual)은 저장되어 `?demo=1`로 다시 켜도 이어진다. auto는 보내기 단계에서 1.4초 뒤 보내기 단추를 누른다.
+- [ ] 리모컨 `→`는 다음 시나리오를 재생한다. 재생 중(open · type · send · brew)에는 메뉴를 열지 않는다.
+- [ ] 비출 카드가 카드 여럿을 담은 묶음(자식이 모두 64px 이상)이면 그 안의 마지막 카드로 내려간다.
+
 ## 설계
 
 재사용: `LogoMark`의 도형(컵 원 · 크레마 채움 · 손잡이 원호, 색 토큰 `--ex-accent` · `--ex-accent-soft`), assistant-ui가 붙이는 `data-slot` · 클래스 이름.
@@ -26,7 +31,7 @@ date: 2026-11-30
 - `features/demo-guide/DemoGuide.tsx`: 단계 상태 기계와 키 처리. 앱 레이아웃(`app/(app)/layout.tsx`)에 두어 홈 → 대화 이동에도 다시 마운트되지 않는다. 홈 첫 화면 입력창은 assistant-ui 밖이라 두 입력창 모두 DOM으로 다룬다. `createPortal`로 `document.body`에 그린다.
 - `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로, 얼굴 없음(요청자 결정). 출렁이는 크레마와 크레마 선, 김 세 줄, 볼 곳 쪽 기울기. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
 - `features/demo-guide/flight.ts`: 두 점 사이 비행. 낮은 2차 베지어 호, 표준 감속 곡선(.4,0,.2,1), 날 때 떠오름(--lift: 위로 6px · 그림자 확산), 4° 이내 기울기. 반동 · 늘어남 · 눌림 · 크레마 점 없음.
-- `features/demo-guide/script.ts`: 대본. 말 세 개.
+- `features/demo-guide/script.ts`: 시나리오 여섯 개(메뉴 이름 · 아이콘 · 말).
 - `features/demo-guide/DemoGuide.module.css`: 화면에는 선 · 칠을 더하지 않음(요청자 결정), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
 
 ## 버린 대안

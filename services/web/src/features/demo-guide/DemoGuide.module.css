@@ -28,6 +28,24 @@
 .call { position:absolute; left:41.9%; top:60.3%; width:62%; aspect-ratio:1; border-radius:50%; border:1.5px solid var(--ex-accent-soft); translate:-50% -50%; opacity:0; pointer-events:none; }
 .mark[data-call] .call { animation:call 2.6s cubic-bezier(.2,0,0,1) infinite; }
 @keyframes call { 0% { opacity:.55; scale:1; } 100% { opacity:0; scale:1.55; } }
+.mark[data-open] .svg { scale:1.04; }
+
+/* 시나리오 메뉴. 컵 가운데에서 화면 안쪽으로 부채꼴로 펼쳐진다. 화면에 칠은 하지 않는다 — 밖을 누르면 닫히는 투명한 판만 깐다. */
+.catcher { position:fixed; inset:0; pointer-events:auto; }
+.menu { position:fixed; width:0; height:0; }
+.item, .modes { position:absolute; left:0; top:0; transform:translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%));
+  animation:fan-in .38s cubic-bezier(.2,0,0,1) both; animation-delay:calc(var(--i) * 28ms); pointer-events:auto; }
+@keyframes fan-in { from { opacity:0; transform:translate(-50%, -50%) scale(.4); } }
+.item { display:flex; flex-direction:column; align-items:center; gap:7px; padding:0; border:0; background:none; cursor:pointer; font:inherit; }
+.itemIcon { display:grid; place-items:center; width:60px; height:60px; border-radius:50%; background:var(--ex-bg); color:var(--ex-accent-text);
+  border:1px solid var(--ex-border-soft); box-shadow:var(--ex-elevation-overlay); transition:scale .2s cubic-bezier(.4,0,.2,1), border-color .2s ease; }
+.itemLabel { padding:3px 9px; border-radius:var(--ex-radius-pill); background:var(--ex-bg); border:1px solid var(--ex-border-hair);
+  font:600 12.5px/1.3 var(--ex-font-ui); color:var(--ex-fg); white-space:nowrap; }
+.item:hover .itemIcon, .item:focus-visible .itemIcon { scale:1.07; border-color:var(--ex-accent-soft); }
+.item[data-current] .itemIcon { border-color:var(--ex-accent); }
+.modes { display:flex; gap:2px; padding:3px; border-radius:var(--ex-radius-pill); background:var(--ex-bg); border:1px solid var(--ex-border-soft); box-shadow:var(--ex-elevation-overlay); }
+.mode { padding:5px 12px; border:0; border-radius:var(--ex-radius-pill); background:none; cursor:pointer; font:600 12.5px/1.3 var(--ex-font-ui); color:var(--ex-fg-muted); white-space:nowrap; transition:background-color .2s ease, color .2s ease; }
+.mode[aria-checked="true"] { background:var(--ex-accent); color:var(--ex-fg-on-accent); }
 
 .cup { stroke:var(--ex-accent); }
 .handle { stroke:var(--ex-accent-soft); }
@@ -60,7 +78,7 @@
 .mark[data-mood="tap"], .mark[data-mood="look"] { --level:.62; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mark .body, .crema path, .steam path, .ripple span, .mark .call { animation:none !important; }
+  .mark .body, .crema path, .steam path, .ripple span, .mark .call, .item, .modes { animation:none !important; }
   .mark[data-call] .call { opacity:.5; scale:1.15; }
   .svg, .crema { transition:none; }
   .mark[data-mood="brew"] .steam path { opacity:.6; stroke-dashoffset:20; }
