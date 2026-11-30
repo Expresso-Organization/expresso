@@ -25,9 +25,9 @@ date: 2026-11-30
 
 - `features/demo-guide/DemoGuide.tsx`: 단계 상태 기계와 키 처리. 앱 레이아웃(`app/(app)/layout.tsx`)에 두어 홈 → 대화 이동에도 다시 마운트되지 않는다. 홈 첫 화면 입력창은 assistant-ui 밖이라 두 입력창 모두 DOM으로 다룬다. `createPortal`로 `document.body`에 그린다.
 - `features/demo-guide/MarkCharacter.tsx`: 마크 SVG. 로고 도형 그대로, 얼굴 없음(요청자 결정). 출렁이는 크레마와 크레마 선, 김 세 줄, 볼 곳 쪽 기울기. 상태(`idle` · `type` · `tap` · `brew` · `look`)를 `data-mood`로 받는다.
-- `features/demo-guide/flight.ts`: 두 점 사이 곡선 비행. 2차 베지어, 속도에 따른 늘어남 · 기울기, 지나간 자리의 크레마 점. Web Animations API로 그린다.
+- `features/demo-guide/flight.ts`: 두 점 사이 비행. 낮은 2차 베지어 호, 표준 감속 곡선(.4,0,.2,1), 날 때 떠오름(--lift: 위로 6px · 그림자 확산), 4° 이내 기울기. 반동 · 늘어남 · 눌림 · 크레마 점 없음.
 - `features/demo-guide/script.ts`: 대본. 말 세 개.
-- `features/demo-guide/DemoGuide.module.css`: 비추기 선(대상 둘레 선 한 줄, 화면은 칠하지 않음 — 요청자 결정), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
+- `features/demo-guide/DemoGuide.module.css`: 화면에는 선 · 칠을 더하지 않음(요청자 결정), 물결, 마크 상태별 키프레임. 색은 토큰만 쓴다.
 
 ## 버린 대안
 

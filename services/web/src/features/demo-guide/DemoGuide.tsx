@@ -4,13 +4,13 @@ import { createPortal } from "react-dom";
 import { DEMO_SCRIPT } from "./script";
 import { advance, pickCard, readDemoState, writeDemoState, type DemoPhase, type DemoState } from "./demo-state";
 import { MarkCharacter, MARK_SEAT, type MarkMood } from "./MarkCharacter";
-import { MarkMotion, settle, type Anchor } from "./flight";
+import { MarkMotion, type Anchor } from "./flight";
 import styles from "./DemoGuide.module.css";
 
 /**
  * 시연 안내 오버레이. `?demo=1`로 연 앱 화면 위에 마크 캐릭터를 띄운다. 앱 레이아웃에 있어 홈 → 대화 이동에도 이어진다.
  *
- * 마크가 볼 곳으로 날아가 그 둘레에 선을 긋고(화면은 칠하지 않는다), 입력창에 대본을 타이핑하고, 발표자가 누를 보내기 단추를 두드린다.
+ * 마크가 볼 곳으로 날아가 그 곁에 앉고(화면에는 선도 칠도 더하지 않는다), 입력창에 대본을 타이핑하고, 발표자가 누를 보내기 단추를 두드린다.
  * 답이 오는 동안 김을 올리고, 답이 끝나면 새 카드로 날아가 비춘다. 누르는 것은 발표자다 — 오버레이는 마크 말고는 포인터를 받지 않는다.
  * 마크를 누르거나 리모컨의 → · PageDown을 누르면 다음으로 간다(보내기 단계에서는 보낸다). Esc는 숨기기 · 다시 보이기다.
  *
@@ -41,12 +41,10 @@ const SIZE = { large: 104, small: 76 };
 function DemoStage({ state, setState }: { state: DemoState; setState: (update: (current: DemoState | null) => DemoState | null) => void }) {
   const [running, setRunning] = useState(false);
   const layer = useRef<HTMLDivElement>(null);
-  const hole = useRef<HTMLDivElement>(null);
   const ripple = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   const stretch = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const trails = useRef<HTMLDivElement>(null);
   const motion = useRef<MarkMotion | null>(null);
   const phase = useRef(state.phase);
   phase.current = state.phase;
@@ -56,26 +54,13 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
   // 단계가 바뀌면 다음 자리로 날아간다.
   useEffect(() => { motion.current?.fly(); }, [state.phase, state.line]);
 
-  // 매 프레임: 비출 곳과 마크의 닻을 다시 재서 따라간다. 스크롤 · 답변이 길어지는 것을 그대로 따라간다.
+  // 매 프레임: 마크가 앉을 곳(닻)을 다시 재서 따라간다. 스크롤 · 답변이 길어지는 것을 그대로 따라간다.
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    motion.current = new MarkMotion(mark.current!, stretch.current!, body.current!, trails.current!, reduced);
-    const box = { x: 0, y: 0, w: 0, h: 0, r: 18, ready: false };
+    motion.current = new MarkMotion(mark.current!, stretch.current!, body.current!, reduced);
     let frame = 0;
-    let previous = performance.now();
     const tick = (now: number) => {
       const scene = measure(phase.current);
-      const elapsed = now - previous;
-      previous = now;
-      if (scene.spot) {
-        const target = scene.spot;
-        const follow = box.ready && !reduced ? settle(elapsed, 80) : 1;
-        box.x += (target.x - box.x) * follow; box.y += (target.y - box.y) * follow;
-        box.w += (target.w - box.w) * follow; box.h += (target.h - box.h) * follow;
-        box.ready = true;
-        Object.assign(hole.current!.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px`, borderRadius: `${target.r}px` });
-      }
-      layer.current!.dataset.dim = scene.spot ? "true" : "false";
       if (scene.tap) Object.assign(ripple.current!.style, { left: `${scene.tap.x}px`, top: `${scene.tap.y}px` });
       ripple.current!.dataset.on = scene.tap ? "true" : "false";
       setRunning(isRunning());
@@ -104,13 +89,14 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
       if (cancelled) return;
       at += 1;
       typeInto(chars.slice(0, at).join(""));
-      motion.current?.hop();
+      // 글이 차오르는 만큼 컵의 커피도 차오른다.
+      mark.current?.style.setProperty("--level", (0.3 + 0.32 * (at / chars.length)).toFixed(3));
       if (at >= chars.length) { timer = window.setTimeout(() => { if (!cancelled) update(current => ({ ...current, phase: "send", sentAssistants: assistantCount() })); }, 450); return; }
       const next = chars[at - 1] === " " ? 150 : 62 + Math.random() * 46;
       timer = window.setTimeout(step, next);
     };
     timer = window.setTimeout(step, 700);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => { cancelled = true; window.clearTimeout(timer); mark.current?.style.removeProperty("--level"); };
     // 대본의 말과 단계가 정한다. 실행 중이던 답이 끝나면 그때 친다.
   }, [state.phase, state.line, running]);
 
@@ -156,9 +142,7 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
 
   return (
     <div ref={layer} className={styles.layer} data-hidden={state.hidden || undefined} data-phase={state.phase} aria-hidden="true">
-      <div ref={hole} className={styles.hole} />
-      <div ref={ripple} className={styles.ripple}><span /><span /></div>
-      <div ref={trails} className={styles.trails} />
+      <div ref={ripple} className={styles.ripple}><span /></div>
       <div
         ref={mark}
         className={styles.mark}
