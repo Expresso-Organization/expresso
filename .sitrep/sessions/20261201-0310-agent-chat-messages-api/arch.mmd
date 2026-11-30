@@ -1,0 +1,8 @@
+flowchart TD
+ A["AI 대화 메시지"] --> B{"키가 있는가"}
+ B -->|"개인 키 · 서버 키"| C["Messages API 스트림"]
+ B -->|"없음(로컬 구독)"| D["Agent SDK · CLI 프로세스"]
+ C --> E["같은 MCP 서버 · 도구 처리기"]
+ D --> E
+ classDef done fill:#d1fae5,stroke:#059669,color:#000000
+ class A,B,C,D,E done
