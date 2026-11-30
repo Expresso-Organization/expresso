@@ -1,7 +1,7 @@
 "use client";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useRef, useState, type CSSProperties } from "react";
+import { startTransition, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
 import { AGENT_CHAT_CLOSE } from "@/features/agent-chat/agent-handoff";
@@ -17,6 +17,7 @@ import styles from "./DemoGuide.module.css";
  * 마크를 누르면 화면 안쪽으로 시나리오 메뉴가 부채꼴로 펼쳐진다. 시나리오를 고르면 새 대화를 열고, 마크가 입력창에 그 말을
  * 타이핑하고, 보내기 단추를 짚는다(자동이면 직접 보내고, 직접 보내기면 발표자가 누른다). 답이 오는 동안 김을 올리고,
  * 답이 끝나면 새 카드 곁으로 날아가 앉는다. 화면에는 선도 칠도 더하지 않는다. 오버레이는 마크와 메뉴 말고는 포인터를 받지 않는다.
+ * 쉬는 동안(소개 · 카드 곁) 마크를 끌면 놓은 자리에 머문다. 다음 시나리오를 재생하면 다시 볼 곳으로 날아간다.
  * 리모컨의 → · PageDown은 다음 시나리오를 재생한다(보내기 단계에서는 보낸다). Esc는 메뉴 닫기, 메뉴가 없으면 숨기기 · 다시 보이기다.
  *
  * 입력창은 둘이다 — 홈 첫 화면의 입력창과 대화 화면의 입력창(assistant-ui). 둘 다 화면의 DOM으로 찾아 같은 방법으로 다룬다:
@@ -58,12 +59,19 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
   const phase = useRef(state.phase);
   phase.current = state.phase;
   const menuOpen = useRef(false);
+  /** 쉬는 동안 발표자가 끌어 놓은 자리(마크 가운데, 화면 좌표). 단계가 바뀌면 지운다. */
+  const pin = useRef<{ x: number; y: number } | null>(null);
+  /** 끌기를 시작한 포인터와, 포인터에서 마크 가운데까지의 거리. 5px 넘게 움직여야 끌기로 친다. */
+  const drag = useRef<{ id: number; dx: number; dy: number; startX: number; startY: number; moved: boolean } | null>(null);
+  /** 끌기를 마친 뒤 따라오는 클릭은 메뉴를 열지 않는다. */
+  const dragged = useRef(false);
+  const [dragging, setDragging] = useState(false);
   menuOpen.current = !!menu;
   const prompt = state.scenario === null ? "" : DEMO_SCENARIOS[state.scenario]?.prompt ?? "";
   const update = (next: (current: DemoState) => DemoState) => setState(current => (current ? next(current) : current));
 
-  // 단계가 바뀌면 다음 자리로 날아간다.
-  useEffect(() => { motion.current?.fly(); }, [state.phase, state.scenario]);
+  // 단계가 바뀌면 끌어 놓은 자리를 지우고 다음 자리로 날아간다.
+  useEffect(() => { pin.current = null; motion.current?.fly(); }, [state.phase, state.scenario]);
 
   // 매 프레임: 마크가 앉을 곳(닻)을 다시 재서 따라간다. 스크롤 · 답변이 길어지는 것을 그대로 따라간다.
   useEffect(() => {
@@ -72,7 +80,8 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     let frame = 0;
     const tick = (now: number) => {
       setRunning(isRunning());
-      motion.current!.frame(now, measure(phase.current));
+      const held = pin.current && canPick(phase.current) ? keepInside(pin.current.x, pin.current.y, SIZE.large) : null;
+      motion.current!.frame(now, held ?? measure(phase.current));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -173,10 +182,42 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
   const picking = canPick(state.phase);
   const clickable = picking || state.phase === "send";
   const onMark = () => {
+    if (dragged.current) { dragged.current = false; return; }
     if (state.phase === "send") { sendButton()?.click(); return; }
     if (!picking) return;
     if (menu) setMenu(null); else openMenu();
   };
+  // 끌기: 쉬는 단계에서만. 입력창 포커스를 지키려고 누를 때의 기본 동작은 늘 막는다.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    dragged.current = false;
+    const m = motion.current;
+    if (!picking || event.button !== 0 || !m) return;
+    drag.current = { id: event.pointerId, dx: event.clientX - m.x, dy: event.clientY - m.y, startX: event.clientX, startY: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    if (!current.moved) {
+      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 5) return;
+      current.moved = true;
+      motion.current!.held = true;
+      setMenu(null);
+      setDragging(true);
+    }
+    pin.current = { x: event.clientX - current.dx, y: event.clientY - current.dy };
+  };
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    drag.current = null;
+    if (!current.moved) return;
+    dragged.current = true;
+    motion.current!.held = false;
+    setDragging(false);
+  };
+
   const arc = menu ? fanPositions(menu, { width: window.innerWidth, height: window.innerHeight }, DEMO_SCENARIOS.length, 215, Math.PI / 7) : [];
   // 첫 시나리오가 위에 오게 — 위에서 아래로 읽힌다.
   const fan = arc.length && arc[0]!.y > arc.at(-1)!.y ? [...arc].reverse() : arc;
@@ -219,8 +260,13 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
         data-mood={MOOD[state.phase]}
         data-clickable={clickable || undefined}
         data-open={menu ? true : undefined}
+        data-draggable={picking || undefined}
+        data-dragging={dragging || undefined}
         // 입력창의 포커스를 빼앗지 않는다. 보내기 단계에서 마크를 눌러도 입력한 글이 그대로 간다.
-        onPointerDown={event => event.preventDefault()}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
         onClick={onMark}
       >
         <div ref={stretch} className={styles.stretch}>
@@ -246,12 +292,17 @@ function typeInto(text: string) {
 const assistantCount = () => document.querySelectorAll('[data-slot="aui_assistant-message-root"]').length;
 const lastAssistant = () => [...document.querySelectorAll('[data-slot="aui_assistant-message-root"]')].at(-1) ?? null;
 
+/** 마크가 화면 밖으로 나가지 않게 가운데 자리를 가장자리 안으로 들인다. */
+function keepInside(x: number, y: number, size: number): Anchor {
+  return { x: Math.min(Math.max(x, size * 0.6), window.innerWidth - size * 0.6), y: Math.min(Math.max(y, size * 0.6), window.innerHeight - size * 0.6), size };
+}
+
 /** 단계마다 마크가 앉을 곳(닻)을 지금 화면에서 잰다. */
 function measure(phase: DemoPhase): Anchor {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const shell = composerBox();
-  const inside = (x: number, y: number, size: number) => ({ x: Math.min(Math.max(x, size * 0.6), vw - size * 0.6), y: Math.min(Math.max(y, size * 0.6), vh - size * 0.6), size });
+  const inside = keepInside;
   // 대상의 윗변 오른쪽에 앉는다. 컵 바닥이 윗변(화면 밖이면 화면 위 끝)에 닿는다.
   const perch = (element: Element | null, pad: number, size: number) => {
     if (!element) return null;
