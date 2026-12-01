@@ -108,10 +108,12 @@ export class ReplayDiverged extends Error {
 /**
  * 글은 조각내 흘리고, 도구는 「실행 중」이 눈에 보일 만큼 둔 뒤 부른다.
  * 2026-11-30 로컬 실측(sonnet · 도구 1회 · 답변 150자): 모델 실행 18.3초, 그 가운데 첫 글자까지 10.4초.
- * 재생은 글 덩어리 하나를 길어도 4초 안에 내보낸다 — 초당 160자로, 화면이 답을 받아 그리는 모습은 남긴다.
+ * 재생은 실제보다 빠르되 사람이 따라 읽을 만큼 늦춘다(2026-12-01 시연 리허설: 1초 안에 다 뜨면 녹화를 튼 것처럼 보였다).
+ * 첫 출력 전에 생각하는 틈(firstMs)을 두고, 도구는 「실행 중」을 toolMs 보인 뒤 부르고 다음 단계 전에 afterToolMs 쉰다.
+ * 글은 초당 약 60자로 흘리고, 덩어리 하나는 길어도 6초 안에 끝낸다. 진단 한 턴(도구 4 · 선택지)이 10초 안팎이다.
  */
-export interface AgentReplayPace { text: ReplayPace; toolMs: number }
-export const AGENT_PACE: AgentReplayPace = { text: { chunk: 4, stepMs: 25, maxMs: 4_000 }, toolMs: 700 };
+export interface AgentReplayPace { text: ReplayPace; toolMs: number; firstMs?: number; afterToolMs?: number }
+export const AGENT_PACE: AgentReplayPace = { text: { chunk: 3, stepMs: 50, maxMs: 6_000 }, toolMs: 1_200, firstMs: 1_500, afterToolMs: 400 };
 
 export interface TapePlayer {
   /** 지금 실행의 프롬프트. 녹화 때의 프롬프트와 견주어 id를 맞춘다. */
@@ -128,6 +130,8 @@ export async function playTape(tape: AgentTape, player: TapePlayer): Promise<voi
   const pace = player.pace ?? AGENT_PACE;
   const ids = new IdMap();
   ids.learnPrompt(tape.prompt, player.prompt);
+  const wait = (ms: number | undefined) => (ms && ms > 0 ? new Promise(resolve => setTimeout(resolve, ms)) : null);
+  await wait(pace.firstMs);
   for (const line of tape.lines) {
     if (player.aborted()) throw new Error("cancelled");
     if (line.type === "text") await paced(ids.text(line.text), pace.text, piece => player.say(piece));
@@ -140,6 +144,7 @@ export async function playTape(tape: AgentTape, player: TapePlayer): Promise<voi
       if (done.failed !== line.failed) throw new ReplayDiverged(line.tool, done.failed ? "succeeded when recorded, failed now" : "failed when recorded, succeeded now");
       // 이 도구가 새로 만든 것(초안 · 제작 · 약속)의 id를 뒤의 호출이 쓴다.
       ids.learnReply(line.tool, line.reply, done.text);
+      await wait(pace.afterToolMs);
     }
   }
 }
