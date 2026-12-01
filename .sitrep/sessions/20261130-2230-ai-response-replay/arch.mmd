@@ -1,0 +1,16 @@
+flowchart TD
+  CFG["설정 두 변수"]:::done --> GATE["계정 확인"]:::done
+  GATE --> CALL["구조화 호출 재생"]:::done
+  GATE --> CHAT["대화 녹화 · 재생"]:::done
+  STORE[("Redis 저장본")]:::done --> CALL
+  STORE --> CHAT
+  CHAT --> TOOLS["도구 실제 재실행"]:::done
+  CALL --> VERIFY["로컬 검증"]:::done
+  TOOLS --> VERIFY
+  VERIFY --> PUSH{"push · PR"}:::decide
+  PUSH --> DEPLOY["머지 · 운영 배포"]:::todo
+  DEPLOY --> REHEARSE["운영 record → replay 리허설"]:::todo
+  classDef done fill:#d1fae5,stroke:#059669,color:#000000
+  classDef doing fill:#fef3c7,stroke:#d97706,color:#000000
+  classDef decide fill:#fee2e2,stroke:#dc2626,color:#000000
+  classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4,color:#000000

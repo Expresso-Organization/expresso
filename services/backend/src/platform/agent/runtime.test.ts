@@ -6,6 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AiUsageEvent } from "../ai/usage-sink.js";
+import { MemoryReplayStore, type ReplayDeps } from "../ai/replay.js";
 import { AGENT_ALLOWED_TOOLS, AgentToolRejection, ClaudeAgentRuntime, agentApiModel, conversationForModel, type AgentEvent, type AgentInput } from "./runtime.js";
 /** 실행이 SDK에 넘긴 MCP 서버에 실제 MCP 클라이언트로 붙는다 — 모델이 보는 도구 목록과 호출 경로 그대로. */
 async function connectTools(overrides: Partial<AgentInput> = {}) {
@@ -39,6 +40,88 @@ function fakeApi(turns: Turn[]) {
 const text = (value: string): Turn => ({ events: [{ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: value } }], message: { content: [{ type: "text", text: value }], stop_reason: "end_turn" } });
 const toolCall = (id: string, name: string, input: unknown): Turn => ({ events: [{ type: "content_block_start", index: 0, content_block: { type: "tool_use", id, name, input: {} } }], message: { content: [{ type: "tool_use", id, name, input }], stop_reason: "tool_use" } });
 const personalKey = "sk-ant-test-personal-key-value";
+describe("같은 입력의 응답 재생", () => {
+  const DEMO = "00000000-0000-4000-8000-0000000000aa";
+  const commitment = { id: "00000000-0000-4000-8000-0000000000c1", title: "이력서 고치기", detail: "", dueOn: "2026-12-05", status: "open" as const, awaiting: false, conversationId: null, createdAt: "2026-11-30T00:00:00.000Z" };
+  const delta = (text: string) => ({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text } } });
+  const block = (content_block: Record<string, unknown>) => ({ type: "stream_event", event: { type: "content_block_start", content_block } });
+  /** 모델 흉내: 한마디 하고, 약속 도구를 부르고, 마무리한다. 도구는 실행이 넘긴 MCP 서버로 실제 호출한다. */
+  const model = () => sdk.query.mockImplementation(({ options }) => (async function* () {
+    yield block({ type: "text" }); yield delta("약속으로 적어 두겠습니다.");
+    yield block({ type: "tool_use", id: "toolu_r1", name: "mcp__expresso__make_commitment" });
+    const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+    await (options.mcpServers.expresso.instance as McpServer).connect(serverSide);
+    const client = new Client({ name: "replay-test", version: "1.0.0" });
+    await client.connect(clientSide);
+    await client.callTool({ name: "make_commitment", arguments: { title: commitment.title, dueOn: commitment.dueOn }, _meta: { "claudecode/toolUseId": "toolu_r1" } });
+    await client.close();
+    yield block({ type: "text" }); yield delta("적어 두었습니다.");
+    yield { type: "result", is_error: false, modelUsage: {}, duration_ms: 9_000 };
+  })());
+  const run = async (replay: ReplayDeps | null, overrides: Partial<AgentInput> = {}, api: ConstructorParameters<typeof ClaudeAgentRuntime>[2] = {}) => {
+    const events: AgentEvent[] = [];
+    await new ClaudeAgentRuntime(undefined, undefined, api, replay).run({ messages: [{ id: crypto.randomUUID(), role: "user", text: "이번 주에 이력서 고칠게요", tools: [], createdAt: "2026-11-30T00:00:00.000Z" }], context: [], signal: new AbortController().signal, emit: async event => { events.push(structuredClone(event)); }, ...base(), ...overrides });
+    return events;
+  };
+  const shape = (events: AgentEvent[]) => events.map(event => event.type === "text" ? event.text : `${event.tool.name}:${event.tool.status}`);
+  const merged = (events: AgentEvent[]) => shape(events).reduce<string[]>((rows, row, at) => { if (at > 0 && events[at]!.type === "text" && events[at - 1]!.type === "text") rows[rows.length - 1] += row; else rows.push(row); return rows; }, []);
+  const deps = (mode: "record" | "replay", store = new MemoryReplayStore(), allowed = true): ReplayDeps => ({ store, mode, gate: { allows: async userId => allowed && userId === DEMO } });
+
+  it("녹화한 실행을 모델 없이 다시 진행하고 도구는 실제로 다시 부른다", async () => {
+    const store = new MemoryReplayStore();
+    model();
+    const recordedCommit = vi.fn(async () => commitment);
+    const recorded = await run(deps("record", store), { makeCommitment: recordedCommit });
+    expect(sdk.query).toHaveBeenCalledTimes(1);
+    sdk.query.mockClear();
+    const replayedCommit = vi.fn(async () => ({ ...commitment, id: "00000000-0000-4000-8000-0000000000c2" }));
+    const replayed = await run(deps("replay", store), { makeCommitment: replayedCommit });
+    expect(sdk.query).not.toHaveBeenCalled();
+    expect(replayedCommit).toHaveBeenCalledWith({ title: commitment.title, dueOn: commitment.dueOn });
+    expect(merged(replayed)).toEqual(merged(recorded));
+    expect(merged(replayed)).toEqual(["약속으로 적어 두겠습니다.", "약속:running", "약속:complete", "\n\n적어 두었습니다."]);
+    // 카드는 이번 실행이 만든 약속을 가리킨다.
+    expect(replayed.find(event => event.type === "tool" && event.tool.status === "complete")).toMatchObject({ tool: { commitment: { id: "00000000-0000-4000-8000-0000000000c2" } } });
+  }, 15_000);
+  it("다른 말 · 목록에 없는 계정 · 개인 키로 도는 실행은 모델을 부른다", async () => {
+    const store = new MemoryReplayStore();
+    model();
+    await run(deps("replay", store), { makeCommitment: vi.fn(async () => commitment) });
+    expect(sdk.query).toHaveBeenCalledTimes(1);
+    const other = { id: crypto.randomUUID(), role: "user" as const, text: "다음 주에 할게요", tools: [], createdAt: "2026-11-30T00:00:00.000Z" };
+    await run(deps("replay", store), { makeCommitment: vi.fn(async () => commitment), messages: [other] });
+    await run(deps("replay", store, false), { makeCommitment: vi.fn(async () => commitment) });
+    // 개인 키는 Messages API 경로로 간다. 재생하지 않고 모델(가짜 클라이언트)을 부른다.
+    const personal = fakeApi([text("다음 주로 적겠습니다.")]);
+    await run(deps("replay", store), { makeCommitment: vi.fn(async () => commitment), apiKey: personalKey }, { client: personal.client });
+    expect(sdk.query).toHaveBeenCalledTimes(3);
+    expect(personal.stream).toHaveBeenCalledTimes(1);
+    sdk.query.mockClear();
+  }, 15_000);
+  it("서버 키로 Messages API를 직접 부르는 실행도 녹화하고, 모델 없이 재생한다", async () => {
+    const store = new MemoryReplayStore();
+    const recording = fakeApi([toolCall("toolu_a1", "make_commitment", { title: commitment.title, dueOn: commitment.dueOn }), text("적어 두었습니다.")]);
+    const recorded = await run(deps("record", store), { makeCommitment: vi.fn(async () => commitment) }, { apiKey: "sk-server", client: recording.client });
+    expect(recording.stream).toHaveBeenCalledTimes(2);
+    expect(store.rows.size).toBe(1);
+    const replaying = fakeApi([]);
+    const replayedCommit = vi.fn(async () => ({ ...commitment, id: "00000000-0000-4000-8000-0000000000c3" }));
+    const replayed = await run(deps("replay", store), { makeCommitment: replayedCommit }, { apiKey: "sk-server", client: replaying.client });
+    expect(replaying.stream).not.toHaveBeenCalled();
+    expect(replayedCommit).toHaveBeenCalledWith({ title: commitment.title, dueOn: commitment.dueOn });
+    expect(merged(replayed)).toEqual(merged(recorded));
+  }, 15_000);
+  it("재생 중 도구가 녹화 때와 다르게 실패하면 저장본을 버리고 실행을 실패로 끝낸다", async () => {
+    const store = new MemoryReplayStore();
+    model();
+    await run(deps("record", store), { makeCommitment: vi.fn(async () => commitment) });
+    expect(store.rows.size).toBe(1);
+    await expect(run(deps("replay", store), { makeCommitment: vi.fn(async () => { throw new AgentToolRejection(["dueOn이 오늘보다 앞입니다."]); }) })).rejects.toThrow("replay diverged");
+    expect(store.rows.size).toBe(0);
+    sdk.query.mockClear();
+  }, 15_000);
+});
+
 describe("Claude 채팅 실행 어댑터", () => {
   it("자연어 디자인 전환 도구가 제품 서비스의 결과를 카드로 전달한다", async () => {
     const brewId = "00000000-0000-4000-8000-000000000001";

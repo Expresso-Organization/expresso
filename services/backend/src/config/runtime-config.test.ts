@@ -27,6 +27,12 @@ describe("loadRuntimeConfig", () => {
     expect(() => loadRuntimeConfig({ NODE_ENV: "production", CAREER_AI_DETERMINISTIC_TEST: "true" })).toThrow(/forbidden/);
   });
 
+  it("keeps AI response replay off by default and reads the listed accounts", () => {
+    expect(loadRuntimeConfig({})).toMatchObject({ aiReplayMode: "replay" });
+    expect(loadRuntimeConfig({ AI_REPLAY_MODE: "off" })).toMatchObject({ aiReplayMode: "off" });
+    expect(() => loadRuntimeConfig({ AI_REPLAY_MODE: "always" })).toThrow();
+  });
+
   it("allows isolated workers to skip creating scheduled external jobs", () => {
     expect(loadRuntimeConfig({ SCHEDULED_JOBS_ENABLED: "false" }).scheduledJobsEnabled).toBe(false);
   });
