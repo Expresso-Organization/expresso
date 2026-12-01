@@ -1,8 +1,18 @@
-/* 작업대 서버에서 열린 덱의 편집 바에 내보내기를 연결합니다. */
+/* 작업대 서버에서 열린 덱의 편집 바에 내보내기를 연결합니다.
+ * 받을 파일은 덱이 스크립트 태그에 적습니다 — 경로는 덱 페이지 기준입니다.
+ *   <script src="templates/portal-deck-export.js" data-pdf="downloads/x.pdf" data-pptx="downloads/x.pptx"></script>
+ * 적은 형식만 고를 수 있고, 하나도 없으면 내보내기 버튼을 붙이지 않습니다. */
 (() => {
-  const scriptURL=document.currentScript.src;
+  // currentScript는 스크립트가 처음 실행될 때만 잡히므로 여기서 읽어 둡니다.
+  const tag=document.currentScript;
+  const files=[['pdf','PDF'],['pptx','PowerPoint (.pptx)']]
+    .filter(([kind])=>tag?.dataset[kind])
+    .map(([kind,label])=>({kind,label,url:new URL(tag.dataset[kind],location.href).href}));
+  const deckName=(tag?.dataset.name||document.title.split(' — ')[0]||'발표 자료').trim();
+  if (!files.length) return;
   if (window.__deckExportUI || new URLSearchParams(location.search).has('export') || new URLSearchParams(location.search).has('preview')) return;
   window.__deckExportUI = true;
+  const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const attach = () => {
     const bar = document.querySelector('.de-bar');
     if (!bar || !window.deckEditor?.serialize) return false;
@@ -22,8 +32,8 @@
     dialog.innerHTML = `<form>
       <h2 id="deck-export-title">내보내기</h2>
       <label for="deck-export-format">파일 형식</label>
-      <select id="deck-export-format"><option value="pdf">PDF</option><option value="pptx">PowerPoint (.pptx)</option></select>
-      <p>게시된 제안서를 다운로드합니다. 브라우저에서 수정한 내용은 포함되지 않습니다. 개별 글자·도형 편집과 애니메이션·영상 재생은 포함되지 않습니다.</p>
+      <select id="deck-export-format">${files.map(f=>`<option value="${f.kind}">${f.label}</option>`).join('')}</select>
+      <p>게시된 「${esc(deckName)}」 파일을 다운로드합니다. 브라우저에서 수정한 내용은 포함되지 않습니다. 개별 글자·도형 편집과 애니메이션·영상 재생은 포함되지 않습니다.</p>
       <p class="export-status" role="status" aria-live="polite"></p>
       <div class="export-progress" hidden><progress aria-label="변환 진행률" max="100"></progress><span class="export-percent"></span></div>
       <a class="export-download" hidden>파일 다운로드</a>
@@ -67,11 +77,10 @@
       busy=true; submit.disabled=format.disabled=true; link.hidden=true;
       progressBox.hidden=true;
       try {
-        const kind=format.value;
-        const url=new URL('../downloads/project-proposal.'+kind,document.currentScript?.src||scriptURL);
-        link.href=url.href;link.download='프로젝트-제안서.'+kind;
+        const file=files.find(f=>f.kind===format.value);
+        link.href=file.url;link.download=deckName.replace(/\s+/g,'-')+'.'+file.kind;
         link.textContent=link.download+' 다운로드';link.hidden=false;
-        status.textContent='게시된 제안서 다운로드';link.click();
+        status.textContent='게시된 '+deckName+' 다운로드';link.click();
       } finally {busy=false;submit.disabled=format.disabled=false;}
 
     };
