@@ -8,7 +8,7 @@ import { CLI_IDENTITY_ENV } from "../ai/claude-code.js";
 import { logReplay, type ReplayDeps } from "../ai/replay.js";
 import { recordAiUsage, type AiUsageSink } from "../ai/usage-sink.js";
 import { agentReplayKey, isAgentTape, playTape, ReplayDiverged, TapeRecorder } from "./replay.js";
-import { AgentDesignBeginInputSchema, type AgentInterviewSaved, AgentRepoReadInputSchema, AgentWorkAttachInputSchema, type AgentWorkAttachInput, type AgentWorkMaterials, AgentBrewStartInputSchema, AgentFreeBrewInputSchema, AgentPostingImportInputSchema, type AgentFreeBrewInput, type AgentPostingImportInput, AgentDesignProposeInputSchema, AgentDesignReviseInputSchema, AgentInterviewAnswerInputSchema, type AgentBrewDesign, type AgentDesignProposeInput, type AgentDesignReviseInput, type AgentInterviewAnswerInput, type AgentBrewStart, type AgentBrewStartInput, type AgentBrewStartState, diagnosisCounts, diagnosisCountsLine, AgentJobSearchInputSchema, AgentActivitySearchInputSchema, AgentTableSchema, type AgentJobSearchInput, type AgentActivitySearchInput, type AgentFindList, AgentRecordAppendInputSchema, type AgentRecordAppendInput, AgentDiagnosisInputSchema, type AgentDiagnosisInput, type ConsultantDiagnosis, AgentCommitmentInputSchema, AgentCommitmentUpdateInputSchema, type AgentCommitmentInput, type AgentCommitmentUpdateInput, type ConsultantCommitment, AgentFormInputSchema, type AgentFormInput, type AgentFormPart, type AgentSavedRecord, AgentMemoryUpdateInputSchema, type AgentMemoryUpdateInput, AgentChoiceInputSchema, type AgentChoiceInput, type AgentChoicePart, type AgentUiPart, AgentEditDraftSchema, AgentPageElementEditInputSchema, AgentPageElementReadInputSchema, type AgentPageElementEditInput, type AgentPageEdit, AgentGoalDraftInputSchema, type AgentGoalDraft, type AgentGoalDraftInput, AgentRecordDraftInputSchema, GapReviewDraftSchema, PlanProposalInputSchema, ReplanProposalInputSchema, type AgentPlanDraft, type AgentReplanDraft, type PlanProposalInput, type PreparationPlan, type ReplanProposalInput, type GapReview, type GapReviewDraft, RequirementReviewDraftSchema, UuidSchema, type AgentRecordDraft, type AgentRecordDraftInput, type AgentEditDraft, type AgentMessage, type AgentToolResult, type RequirementReview, type RequirementReviewDraft } from "@expresso/contracts";
+import { type AgentModelTier, DEFAULT_AGENT_MODEL, AgentDesignBeginInputSchema, type AgentInterviewSaved, AgentRepoReadInputSchema, AgentWorkAttachInputSchema, type AgentWorkAttachInput, type AgentWorkMaterials, AgentBrewStartInputSchema, AgentFreeBrewInputSchema, AgentPostingImportInputSchema, type AgentFreeBrewInput, type AgentPostingImportInput, AgentDesignProposeInputSchema, AgentDesignReviseInputSchema, AgentInterviewAnswerInputSchema, type AgentBrewDesign, type AgentDesignProposeInput, type AgentDesignReviseInput, type AgentInterviewAnswerInput, type AgentBrewStart, type AgentBrewStartInput, type AgentBrewStartState, diagnosisCounts, diagnosisCountsLine, AgentJobSearchInputSchema, AgentActivitySearchInputSchema, AgentTableSchema, type AgentJobSearchInput, type AgentActivitySearchInput, type AgentFindList, AgentRecordAppendInputSchema, type AgentRecordAppendInput, AgentDiagnosisInputSchema, type AgentDiagnosisInput, type ConsultantDiagnosis, AgentCommitmentInputSchema, AgentCommitmentUpdateInputSchema, type AgentCommitmentInput, type AgentCommitmentUpdateInput, type ConsultantCommitment, AgentFormInputSchema, type AgentFormInput, type AgentFormPart, type AgentSavedRecord, AgentMemoryUpdateInputSchema, type AgentMemoryUpdateInput, AgentChoiceInputSchema, type AgentChoiceInput, type AgentChoicePart, type AgentUiPart, AgentEditDraftSchema, AgentPageElementEditInputSchema, AgentPageElementReadInputSchema, type AgentPageElementEditInput, type AgentPageEdit, AgentGoalDraftInputSchema, type AgentGoalDraft, type AgentGoalDraftInput, AgentRecordDraftInputSchema, GapReviewDraftSchema, PlanProposalInputSchema, ReplanProposalInputSchema, type AgentPlanDraft, type AgentReplanDraft, type PlanProposalInput, type PreparationPlan, type ReplanProposalInput, type GapReview, type GapReviewDraft, RequirementReviewDraftSchema, UuidSchema, type AgentRecordDraft, type AgentRecordDraftInput, type AgentEditDraft, type AgentMessage, type AgentToolResult, type RequirementReview, type RequirementReviewDraft } from "@expresso/contracts";
 
 export type AgentEvent = { type: "text"; text: string } | { type: "tool"; tool: AgentToolResult };
 export interface AgentRecordSummary { id: string; title: string; category: string; status: string; updatedAt: string }
@@ -44,6 +44,8 @@ export interface AgentInput {
   /** 사용량을 누구 몫으로 남길지. */
   userId: string;
   apiKey?: string;
+  /** 이 답을 만들 모델의 등급. 사용자가 입력창에서 고른 값이고, 없으면 `DEFAULT_AGENT_MODEL`. */
+  model?: AgentModelTier;
   messages: AgentMessage[];
   context: unknown;
   signal: AbortSignal;
@@ -298,6 +300,16 @@ type ToolFailure = { rejected?: { summary: string; text: string }; failed?: { su
  */
 export interface AgentApiOptions { apiKey?: string | undefined; model?: string | undefined; client?: (apiKey: string) => Anthropic }
 const AGENT_API_MODEL = "claude-sonnet-5";
+/**
+ * 등급별 Messages API 모델 ID. sonnet은 `AgentApiOptions.model`로 바꿀 수 있다.
+ * Haiku 5.5 · Opus 5.5는 adaptive 사고를 받고 effort 기본값이 medium이다. 둘 다 강제 tool_choice를 거절하지만
+ * 이 런타임은 auto로 부른다(2026-12-01 Claude API 모델 표 기준).
+ */
+export function agentApiModel(tier: AgentModelTier | undefined, sonnet?: string): string {
+  if (tier === "haiku") return "claude-haiku-5-5";
+  if (tier === "opus") return "claude-opus-5-5";
+  return sonnet ?? AGENT_API_MODEL;
+}
 /** 실행 한 번에서 모델을 부르는 횟수의 상한. Agent SDK 경로의 `maxTurns`와 같다. */
 const AGENT_MAX_MODEL_CALLS = 8;
 /** 도구 처리기 한 번을 기다리는 상한. 서비스가 실행 전체를 10분에 끊으므로 그보다 길게 두지 않는다. */
@@ -579,7 +591,7 @@ export class ClaudeAgentRuntime implements AgentRuntime {
      */
     const viaSdk = async () => {
       const messages = query({ prompt, options: {
-        model: "sonnet",
+        model: input.model ?? DEFAULT_AGENT_MODEL,
         // 구독 경로도 git 사용자 이름을 컨텍스트에 싣지 않는다(`CLI_IDENTITY_ENV`).
         env: { ...process.env, ...CLI_IDENTITY_ENV }, abortController, persistSession: false, includePartialMessages: true, maxTurns: AGENT_MAX_MODEL_CALLS, maxBudgetUsd: 1,
         tools: [], mcpServers: { expresso: { type: "sdk", name: "expresso", instance: server } }, allowedTools: AGENT_ALLOWED_TOOLS, permissionMode: "dontAsk", settingSources: [], strictMcpConfig: true,
@@ -610,7 +622,7 @@ export class ClaudeAgentRuntime implements AgentRuntime {
      */
     const viaApi = async (apiKey: string) => {
       const anthropic = this.api.client?.(apiKey) ?? new Anthropic({ apiKey });
-      const model = this.api.model ?? AGENT_API_MODEL;
+      const model = agentApiModel(input.model, this.api.model);
       const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
       await server.connect(serverSide);
       const client = new Client({ name: "expresso-agent", version: "1.0.0" });

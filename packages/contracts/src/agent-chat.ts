@@ -430,6 +430,14 @@ export type AgentDesignReviseInput = z.infer<typeof AgentDesignReviseInputSchema
  * 생성은 고른 기록 본문의 `/v1/media/…` 그림을 지면 그림으로 쓴다.
  */
 /** 사용자 메시지에 붙인 그림. 그림은 먼저 미디어로 올리고 그 id를 싣는다. */
+/**
+ * AI 대화를 돌리는 모델의 등급. 사용자가 입력창에서 고르고 보내는 말마다 싣는다.
+ * 서버가 등급을 모델 ID로 바꾼다(`platform/agent/runtime.ts`). 고르지 않으면 `DEFAULT_AGENT_MODEL`.
+ */
+export const AGENT_MODEL_TIERS = ["haiku", "sonnet", "opus"] as const;
+export const AgentModelTierSchema = z.enum(AGENT_MODEL_TIERS);
+export type AgentModelTier = z.infer<typeof AgentModelTierSchema>;
+export const DEFAULT_AGENT_MODEL: AgentModelTier = "sonnet";
 export const AgentAttachmentSchema = z.strictObject({ mediaId: UuidSchema, name: z.string().trim().max(200).optional() });
 export type AgentAttachment = z.infer<typeof AgentAttachmentSchema>;
 export const AGENT_ATTACHMENT_LIMIT = 6;
@@ -579,7 +587,7 @@ export type AgentJobSearchInput = z.infer<typeof AgentJobSearchInputSchema>;
 export type AgentActivitySearchInput = z.infer<typeof AgentActivitySearchInputSchema>;
 export type AgentTable = z.infer<typeof AgentTableSchema>;
 export const AgentToolResultSchema = z.strictObject({ id: z.string().max(200), name: z.string().max(100), status: z.enum(["running", "complete", "failed"]), summary: z.string().max(8_000), proposal: AiEditProposalDetailSchema.optional(), beforeDocument: CareerDocumentBootstrapSchema.shape.document.optional(), undone: z.boolean().optional(), review: RequirementReviewSchema.optional(), recordDraft: AgentRecordDraftSchema.optional(), goalDraft: AgentGoalDraftSchema.optional(), gapReview: GapReviewSchema.optional(), planDraft: AgentPlanDraftSchema.optional(), replanDraft: AgentReplanDraftSchema.optional(), pageEdit: AgentPageEditSchema.optional(), ui: AgentUiPartSchema.optional(), savedRecord: AgentSavedRecordSchema.optional(), commitment: ConsultantCommitmentSchema.optional(), diagnosis: ConsultantDiagnosisSchema.optional(), list: AgentFindListSchema.optional(), table: AgentTableSchema.optional(), brewStart: AgentBrewStartSchema.optional(), brewMaterials: AgentBrewMaterialsSchema.optional(), brewInterview: AgentBrewInterviewSchema.optional(), brewDesign: AgentBrewDesignSchema.optional(), brewGeneration: AgentBrewGenerationSchema.optional(), workMaterials: AgentWorkMaterialsSchema.optional(), interviewSaved: AgentInterviewSavedSchema.optional() });
-export const AgentMessageSchema = z.strictObject({ id: UuidSchema, role: z.enum(["user", "assistant"]), text: z.string().max(64_000), tools: z.array(AgentToolResultSchema).max(30), selection: AgentPageSelectionSchema.optional(), reply: AgentUiReplySchema.optional(), attachments: z.array(AgentAttachmentSchema).max(AGENT_ATTACHMENT_LIMIT).optional(), createdAt: TimestampSchema });
+export const AgentMessageSchema = z.strictObject({ id: UuidSchema, role: z.enum(["user", "assistant"]), text: z.string().max(64_000), tools: z.array(AgentToolResultSchema).max(30), selection: AgentPageSelectionSchema.optional(), reply: AgentUiReplySchema.optional(), attachments: z.array(AgentAttachmentSchema).max(AGENT_ATTACHMENT_LIMIT).optional(), model: AgentModelTierSchema.optional(), createdAt: TimestampSchema });
 export const AgentRunSchema = z.strictObject({ id: UuidSchema, requestId: UuidSchema, status: z.enum(["running", "complete", "cancelled", "failed", "interrupted"]), error: z.string().max(1_000).nullable(), startedAt: TimestampSchema });
 export const AgentConversationSchema = z.strictObject({ id: UuidSchema, title: z.string().max(120), contexts: z.array(AgentContextSchema).max(10), messages: z.array(AgentMessageSchema).max(100), run: AgentRunSchema.nullable(), search: AgentJobSearchInputSchema.optional(), version: z.number().int().nonnegative(), updatedAt: TimestampSchema });
 export const AgentConversationResponseSchema = z.strictObject({ data: AgentConversationSchema });
@@ -587,7 +595,7 @@ export const AgentConversationListSchema = z.strictObject({ data: z.array(AgentC
 export const CreateAgentConversationSchema = z.strictObject({ contexts: z.array(AgentContextSchema).max(10).default([]) });
 export const AgentApiKeySchema = z.string().trim().min(20).max(300).regex(/^sk-ant-[A-Za-z0-9_-]+$/);
 /** 말을 보내거나 부품에 답한다. 부품에 답할 때는 `reply`만 보낸다 — 대화에 남는 글은 서버가 고른 선택지의 글로 만든다. */
-export const SendAgentMessageSchema = z.strictObject({ requestId: UuidSchema, text: z.string().trim().max(8_000).default(""), selection: AgentPageSelectionSchema.optional(), reply: AgentUiReplySchema.optional(), attachments: z.array(AgentAttachmentSchema).max(AGENT_ATTACHMENT_LIMIT).optional() }).refine(input => input.text.length > 0 || !!input.reply, { message: "보낼 말이나 부품의 답이 있어야 합니다.", path: ["text"] });
+export const SendAgentMessageSchema = z.strictObject({ requestId: UuidSchema, text: z.string().trim().max(8_000).default(""), selection: AgentPageSelectionSchema.optional(), reply: AgentUiReplySchema.optional(), attachments: z.array(AgentAttachmentSchema).max(AGENT_ATTACHMENT_LIMIT).optional(), model: AgentModelTierSchema.optional() }).refine(input => input.text.length > 0 || !!input.reply, { message: "보낼 말이나 부품의 답이 있어야 합니다.", path: ["text"] });
 export const AddAgentContextSchema = z.strictObject({ context: AgentContextSchema });
 export const AgentApprovalSchema = z.strictObject({ proposalId: UuidSchema, action: z.enum(["apply", "reject", "undo"]), expectedDocumentVersion: z.number().int().nonnegative(), commandIndexes: z.array(z.number().int().nonnegative()).max(100).optional(), propertyChangeIndexes: z.array(z.number().int().nonnegative()).max(50).optional() });
 export type AgentContext = z.infer<typeof AgentContextSchema>;
@@ -610,7 +618,7 @@ export const AgentBrewOpenResponseSchema = z.strictObject({ data: z.strictObject
  * 에이전트 채팅을 쓸 수 있는가. 모든 계정이 서버 인증으로 쓰고, 개인 키를 등록한 계정은 그 키로 쓴다.
  * `creditsExhausted`는 서버 인증으로 도는 계정이 이번 달 크레딧을 다 썼다는 뜻이다. 개인 키를 등록한 계정은 늘 거짓이다.
  */
-export const AgentChatAccessSchema = z.strictObject({ data: z.strictObject({ enabled: z.boolean(), consentRequired: z.boolean(), apiKeyConfigured: z.boolean(), creditsExhausted: z.boolean(), model: z.literal("sonnet") }) });
+export const AgentChatAccessSchema = z.strictObject({ data: z.strictObject({ enabled: z.boolean(), consentRequired: z.boolean(), apiKeyConfigured: z.boolean(), creditsExhausted: z.boolean(), model: AgentModelTierSchema }) });
 
 export const SaveAgentApiKeySchema = z.strictObject({ apiKey: AgentApiKeySchema });
 export const AgentCredentialStatusSchema = z.strictObject({ data: z.strictObject({ configured: z.boolean() }) });

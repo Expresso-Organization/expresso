@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
-import { API_PREFIX, AgentBrewResumeRequestSchema, AgentDesignDrawSchema, AgentPlanDecisionSchema, AgentReplanDecisionSchema, UpdateTaskProgressSchema, AgentRecordDraftDecisionSchema, AgentGoalDraftDecisionSchema, UuidSchema, CreateAgentConversationSchema, SendAgentMessageSchema, AddAgentContextSchema, AgentApprovalSchema, SaveAgentApiKeySchema, SetAgentContextsSchema } from "@expresso/contracts";
+import { API_PREFIX, DEFAULT_AGENT_MODEL, AgentBrewResumeRequestSchema, AgentDesignDrawSchema, AgentPlanDecisionSchema, AgentReplanDecisionSchema, UpdateTaskProgressSchema, AgentRecordDraftDecisionSchema, AgentGoalDraftDecisionSchema, UuidSchema, CreateAgentConversationSchema, SendAgentMessageSchema, AddAgentContextSchema, AgentApprovalSchema, SaveAgentApiKeySchema, SetAgentContextsSchema } from "@expresso/contracts";
 import { requireAuth } from "../../api/plugins/auth-context.js";
 import type { AgentChatService } from "./service.js";
 
@@ -12,7 +12,7 @@ export function registerAgentChatRoutes(app: FastifyInstance, service: AgentChat
   app.get(`${API_PREFIX}/agent/access`, options, async req => {
     const userId = requireAuth(req).user.id;
     const apiKeyConfigured = await service.credentials.configured(userId);
-    return { data: { enabled: service.enabled, consentRequired: await service.consentRequired(userId), apiKeyConfigured, creditsExhausted: !apiKeyConfigured && await service.creditsExhausted(userId), model: "sonnet" } };
+    return { data: { enabled: service.enabled, consentRequired: await service.consentRequired(userId), apiKeyConfigured, creditsExhausted: !apiKeyConfigured && await service.creditsExhausted(userId), model: DEFAULT_AGENT_MODEL } };
   });
   app.put(`${API_PREFIX}/agent/credential`, options, async req => { await service.credentials.save(requireAuth(req).user.id, SaveAgentApiKeySchema.parse(req.body).apiKey); return { data: { configured: true } }; });
   app.delete(`${API_PREFIX}/agent/credential`, options, async req => { await service.credentials.remove(requireAuth(req).user.id); return { data: { configured: false } }; });

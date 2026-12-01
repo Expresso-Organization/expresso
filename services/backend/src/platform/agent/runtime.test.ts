@@ -7,7 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AiUsageEvent } from "../ai/usage-sink.js";
 import { MemoryReplayStore, type ReplayDeps } from "../ai/replay.js";
-import { AGENT_ALLOWED_TOOLS, AgentToolRejection, ClaudeAgentRuntime, conversationForModel, type AgentEvent, type AgentInput } from "./runtime.js";
+import { AGENT_ALLOWED_TOOLS, AgentToolRejection, ClaudeAgentRuntime, agentApiModel, conversationForModel, type AgentEvent, type AgentInput } from "./runtime.js";
 /** 실행이 SDK에 넘긴 MCP 서버에 실제 MCP 클라이언트로 붙는다 — 모델이 보는 도구 목록과 호출 경로 그대로. */
 async function connectTools(overrides: Partial<AgentInput> = {}) {
   let server!: McpServer;
@@ -194,6 +194,19 @@ describe("Claude 채팅 실행 어댑터", () => {
     expect(messages).toHaveLength(1);
     expect(JSON.parse(messages[0]!.content as string)).toMatchObject({ conversation: [], memory: null });
     expect(messages[0]!.content).not.toContain("sk-ant-");
+  });
+  it("고른 등급으로 모델을 고른다 — API 경로는 모델 ID, SDK 경로는 별칭", async () => {
+    for (const [tier, id] of [["haiku", "claude-haiku-5-5"], ["opus", "claude-opus-5-5"], ["sonnet", "claude-sonnet-5"]] as const) {
+      const api = fakeApi([text("네")]);
+      await new ClaudeAgentRuntime(undefined, undefined, { client: api.client }).run({ apiKey: personalKey, model: tier, messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
+      expect(api.calls[0]!.params).toMatchObject({ model: id, thinking: { type: "adaptive" } });
+      expect(api.calls[0]!.params).not.toHaveProperty("tool_choice");
+    }
+    expect(agentApiModel(undefined, "claude-sonnet-x")).toBe("claude-sonnet-x");
+    expect(agentApiModel("opus", "claude-sonnet-x")).toBe("claude-opus-5-5");
+    sdk.query.mockReturnValue((async function* () { yield { type: "result", is_error: false }; })());
+    await new ClaudeAgentRuntime().run({ model: "haiku", messages: [], context: [], signal: new AbortController().signal, emit: vi.fn(), ...base() });
+    expect(sdk.query.mock.lastCall![0].options).toMatchObject({ model: "haiku" });
   });
   it("서버 키가 있으면 서버 인증 대화도 Messages API로 돈다", async () => {
     const api = fakeApi([text("네")]);

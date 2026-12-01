@@ -255,3 +255,8 @@
 @keyframes restore { from { opacity:0; } }
 @keyframes arrive { from { opacity:0; translate:0 16px; } }
 @media (prefers-reduced-motion: reduce) { .root :global([data-arrival]), .root[data-restore="done"] :global([data-slot="aui_message-group"]) { animation:none; } }
+
+/* 보내기 단추 앞의 모델 단추. 홈 입력창의 모델 단추처럼 낮은 대비로 두고, 누르거나 열면 짙어진다. */
+.composerModel { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 8px; border:0; border-radius:var(--ex-radius-control); background:none; font:inherit; font-family:var(--ex-font-brand); font-size:var(--ex-text-xs); color:var(--ex-fg-muted); cursor:pointer; transition:background var(--ex-motion-instant), color var(--ex-motion-instant); }
+.composerModel:hover, .composerModel[aria-expanded="true"] { background:var(--ex-bg-tint); color:var(--ex-fg); }
+.composerModel:focus-visible { outline:none; box-shadow:var(--ex-focus-ring); }

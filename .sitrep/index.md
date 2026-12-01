@@ -36,3 +36,5 @@
 | [20261201-0000-demo-guide-overlay](sessions/20261201-0000-demo-guide-overlay/session.md) | 최종 발표용 시연 안내 오버레이 | 완료됨 | 100% |
 
 | [20261201-0310-agent-chat-messages-api](sessions/20261201-0310-agent-chat-messages-api/session.md) | AI 대화 응답 속도 — Messages API 직접 호출 | 완료됨 | 100% |
+
+| [20261201-1215-agent-model-tier](sessions/20261201-1215-agent-model-tier/session.md) | AI 대화 모델 티어 선택 | 완료됨 | 100% |
