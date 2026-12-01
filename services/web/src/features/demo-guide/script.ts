@@ -31,5 +31,5 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
   { label: "공고 비교", icon: "scales", prompt: "판교 · 분당 근처 데이터 분석가 공고 중 나와 잘 맞는 두 곳을 내 기록 기준으로 표로 비교해 줘" },
   // 공고를 찾아 선택지로 고르게 한 뒤 포트폴리오 제작 카드를 세우고, 공고 분석이 끝나면 서버가 결과를 한 번 더 알린다.
   // 마크가 첫 공고를 짚고(choose) 이어지는 답을 차례로 따라간다.
-  { label: "포트폴리오", icon: "browsers", prompt: "판교 · 분당 근처 데이터 분석가 공고에 지원할 포트폴리오를 만들어 줘", choose: true },
+  { label: "포트폴리오", icon: "browsers", prompt: "판교 · 분당 근처 데이터 분석가 공고를 찾아 선택지로 보여 주고, 고른 공고로 포트폴리오를 만들어 줘", choose: true },
 ];
