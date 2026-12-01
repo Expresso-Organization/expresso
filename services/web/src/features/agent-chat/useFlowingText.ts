@@ -21,9 +21,10 @@ export function useFlowingText(messages: AgentMessage[], running: boolean): Agen
   const full = target?.text.length ?? 0;
   // 흘리는 답변의 id, 이 화면에서 실행 중인 것을 봤는가, 지금 보이는 글자 수. 이전 렌더의 값과 견줘 렌더 중에 고친다(React의 「이전 값 저장」 방식).
   const [flow, setFlow] = useState<{ id: string | null; streaming: boolean; shown: number }>({ id: null, streaming: false, shown: Number.POSITIVE_INFINITY });
-  if (target?.id !== flow.id) {
+  const id = target?.id ?? null;
+  if (id !== flow.id) {
     // 새 답변을 만나면 실행 중일 때만 처음부터 흘린다.
-    setFlow({ id: target?.id ?? null, streaming: running, shown: running ? 0 : Number.POSITIVE_INFINITY });
+    setFlow({ id, streaming: running, shown: running ? 0 : Number.POSITIVE_INFINITY });
   } else if (running && !flow.streaming) {
     // 이미 보이던 답변에 이어 쓰는 실행(카드 단추 · 서버 알림)은 지금 보이는 데서부터 흘린다.
     setFlow({ ...flow, streaming: true, shown: Math.min(flow.shown, full) });

@@ -49,6 +49,13 @@ describe("useFlowingText", () => {
     expect(shownText(result.current)).toBe("나".repeat(300));
   });
 
+  it("마지막 메시지가 답변이 아니어도(빈 대화 · 보낸 말뿐) 다시 그리기를 되풀이하지 않는다", () => {
+    const { result, rerender } = renderHook(({ messages }) => useFlowingText(messages, false), { initialProps: { messages: [] as AgentMessage[] } });
+    expect(result.current).toEqual([]);
+    rerender({ messages: [user] });
+    expect(result.current).toEqual([user]);
+  });
+
   it("다 끝난 대화를 열면 글이 처음부터 다 보인다", () => {
     const messages = [user, answer("이미 끝난 답")];
     const { result } = renderHook(() => useFlowingText(messages, false));
