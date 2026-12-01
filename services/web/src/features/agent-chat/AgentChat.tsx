@@ -34,6 +34,7 @@ import { agentRequest, useAgentConversation } from "./useAgentConversation";
 import { AGENT_CHAT_CLOSE, AGENT_CHAT_OPEN, AGENT_CONVERSATIONS_EVENT, peekAgentHandoff, takeAgentHandoff } from "./agent-handoff";
 import { ToolStep } from "./ToolStep";
 import styles from "./AgentChat.module.css";
+import { AgentModelPicker } from "./AgentModelPicker";
 
 /** 프레임워크 원본 Thread를 사용하고 도메인 도구의 승인 화면만 확장합니다. */
 const ChatContext = createContext<ReturnType<typeof useAgentConversation> | null>(null);
@@ -121,6 +122,8 @@ function ComposerHead() {
   const state = useContext(ChatContext)!;
   return <><BrewProgress conversation={state.conversation} disabled={state.pending || state.conversation?.run?.status === "running"} onInterview={state.beginInterview} onDesign={state.beginDesign} onResume={async brewId => { Array.from(document.querySelectorAll<HTMLElement>(`[data-brew-progress="${brewId}"]`)).at(-1)?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); }} /><ComposerTarget /><ComposerAttachments /></>;
 }
+/** 보내기 단추 앞 — 이 대화의 다음 답을 만들 모델. 홈 입력창의 단추와 같은 값이다. */
+function ComposerModel() { return <AgentModelPicker className={styles.composerModel} />; }
 /** 보낸 말 위 — 가리킨 요소와 붙인 그림. */
 function UserMessageHead() { return <><UserMessageTarget /><SentAttachments /></>; }
 function ComposerTarget() {
@@ -478,7 +481,7 @@ export function AgentChat({ job, page, standalone = false, fresh = false, chatId
         {accessError ? <p role="alert" className={styles.error}>채팅 사용 권한을 확인하지 못했습니다. 새로고침해 주세요.</p> : !access ? (arrival ? null : <p role="status" className={styles.status}>채팅 사용 권한 확인 중…</p>) : !access.enabled ? <p className={styles.status}>에이전트 채팅이 아직 활성화되지 않았습니다.</p> : access.creditsExhausted ? <p role="alert" className={styles.status}>이번 달 AI 크레딧을 모두 썼습니다. 다음 달에 다시 대화할 수 있습니다.</p> : null}
         {/* 디자인 카드가 있는 제작마다 디자인 상태를 하나씩 두고, 그 제작의 카드들이 함께 읽는다. */}
         <DesignBrews cards={designCards} generations={generationCards} onDraw={state.drawDesign} onMake={state.startGeneration} stageHost={host} stagedBrew={stagedBrew} onStage={onStage}>
-          <div className={styles.thread}><Thread autoFocus={standalone} composerTransition={fresh ? HOME_COMPOSER_TRANSITION : undefined} components={{ Welcome: ChatWelcome, AssistantHeader: AssistantIdentity, AssistantFooter: BelowParts, ToolFallback: RecordTool, ToolGroup: ExpandedTools, ComposerHeader: ComposerHead, UserMessageHeader: UserMessageHead }} /></div>
+          <div className={styles.thread}><Thread autoFocus={standalone} composerTransition={fresh ? HOME_COMPOSER_TRANSITION : undefined} components={{ Welcome: ChatWelcome, AssistantHeader: AssistantIdentity, AssistantFooter: BelowParts, ToolFallback: RecordTool, ToolGroup: ExpandedTools, ComposerHeader: ComposerHead, ComposerTools: ComposerModel, UserMessageHeader: UserMessageHead }} /></div>
         </DesignBrews>
         <div className={styles.footnote}><Icon name="check-circle" size={12} /><span>{page ? "지면 고침은 바로 새 판으로 저장되고 카드에서 되돌릴 수 있습니다." : "저장·반영 결과는 각 카드에서 확인할 수 있습니다."}</span></div>
         {lastRun?.status === "cancelled" ? <div role="status" className={`${styles.status} ${styles.runNotice}`}><span>응답을 중지했습니다.</span>{retryButton}</div> : null}

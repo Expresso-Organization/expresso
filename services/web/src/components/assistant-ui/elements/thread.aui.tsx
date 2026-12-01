@@ -93,6 +93,8 @@ export type ThreadComponents = {
     | undefined;
   /** 입력창 바로 위. 이 메시지가 가리킬 대상처럼 보내기 전에 보여 줄 것을 둔다. */
   ComposerHeader?: ComponentType | undefined;
+  /** 입력창 아래 줄, 보내기 단추 바로 앞. 모델 고르기처럼 보내는 방식을 바꾸는 단추를 둔다. */
+  ComposerTools?: ComponentType | undefined;
   /** 사용자 말풍선 바로 위. 그 메시지에 붙은 대상을 보여 준다. */
   UserMessageHeader?: ComponentType | undefined;
 };
@@ -295,10 +297,12 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
 };
 
 const ComposerAction: FC = () => {
+  const { ComposerTools } = useContext(ThreadComponentsContext);
   return (
     <div className="aui-composer-action-wrapper relative flex items-center justify-between">
       <ComposerAddAttachment />
       <div className="flex items-center gap-1.5">
+        {ComposerTools ? <ComposerTools /> : null}
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate render={<TooltipIconButton tooltip="Voice input" side="bottom" type="button" variant="ghost" size="icon" className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full" aria-label="Start voice input" />}><MicIcon className="aui-composer-dictate-icon size-4" /></ComposerPrimitive.Dictate>

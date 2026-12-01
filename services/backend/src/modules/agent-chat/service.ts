@@ -1178,7 +1178,7 @@ export class AgentChatService {
     }
     // 답의 글은 서버가 고른 선택지의 글로 만든다 — 화면이 보낸 글을 쓰면 대화에 남는 말과 부품이 어긋날 수 있다.
     const text = reply ? reply.text : input.text;
-    const user: AgentMessage = { id: input.requestId, role: "user", text, tools: [], ...(input.selection ? { selection: input.selection } : {}), ...(input.reply ? { reply: input.reply } : {}), ...(input.attachments?.length ? { attachments: input.attachments } : {}), createdAt: now };
+    const user: AgentMessage = { id: input.requestId, role: "user", text, tools: [], ...(input.selection ? { selection: input.selection } : {}), ...(input.reply ? { reply: input.reply } : {}), ...(input.attachments?.length ? { attachments: input.attachments } : {}), ...(input.model ? { model: input.model } : {}), createdAt: now };
     const assistant: AgentMessage = { id: randomUUID(), role: "assistant", text: "", tools: [], createdAt: now };
     const run = { id: randomUUID(), requestId: input.requestId, status: "running" as const, error: null, startedAt: now };
     const fields = { run, title: row.messages.length ? row.title : text.slice(0, 100), updatedAt: now, heartbeatAt: new Date() };
@@ -1247,7 +1247,9 @@ export class AgentChatService {
     try {
       const goal = await this.career.getJobGoal(row.userId);
       const memory = await this.memory(row);
-      await this.runtime!.run({ userId: row.userId, messages: row.messages.slice(0, -1), context, ...(apiKey ? { apiKey } : {}), signal: controller.signal,
+      // 답을 만들 모델은 이 실행을 연 질문이 고른 등급이다. 다시 만들기도 같은 질문을 가리키므로 같은 등급으로 돈다.
+      const model = row.messages.find(item => item.role === "user" && item.id === row.run!.requestId)?.model;
+      await this.runtime!.run({ userId: row.userId, messages: row.messages.slice(0, -1), context, ...(apiKey ? { apiKey } : {}), ...(model ? { model } : {}), signal: controller.signal,
         emit: async event => {
           if (controller.signal.aborted) throw new Error("cancelled");
           if (event.type === "text") { message.text += event.text; if (message.text.length > 64_000) throw new Error("response too large"); }
