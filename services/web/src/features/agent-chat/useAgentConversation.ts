@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type DesignGraphic, type AgentAttachment, AgentBrewOpenResponseSchema, AgentConversationResponseSchema, AgentConversationListSchema, type AgentConversation, type AgentContext, type AgentPageSelection, type AgentApproval, type AgentPlanDecision, type AgentGoalDraftDecision, type AgentRecordDraftDecision, type AgentReplanDecision } from "@expresso/contracts";
+import { readAgentModel } from "./agent-model";
 const base = "/api/agent/conversations";
 export async function agentRequest(path: string, body?: unknown) {
   const response = await fetch(`${base}${path}`, { ...(body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), cache: "no-store" });
@@ -106,7 +107,7 @@ export function useAgentConversation(context?: AgentContext, options: { restore?
       let target = id;
       if (!target) { const created = await agentRequest("", { contexts: context ? [context] : [] }); if (!mounted.current) return; select(created.id); accept(created); target = created.id; }
       requestId.current = requestId.current?.text === text ? requestId.current : { text, id: crypto.randomUUID() };
-      accept(await agentRequest(`/${target}/messages`, { text, requestId: requestId.current.id, ...(selection ? { selection } : {}), ...(attachments.length ? { attachments } : {}) })); requestId.current = null;
+      accept(await agentRequest(`/${target}/messages`, { text, requestId: requestId.current.id, ...(selection ? { selection } : {}), ...(attachments.length ? { attachments } : {}), model: readAgentModel() })); requestId.current = null;
     } catch (error) { setIssue(error instanceof Error ? error.message : "보내지 못했습니다."); throw error; } finally { setPending(false); }
   };
   const toggleContext = async (ref: AgentContext) => {
@@ -137,7 +138,7 @@ export function useAgentConversation(context?: AgentContext, options: { restore?
     setPending(true); setIssue(null);
     try {
       replyIds.current[partId] ??= crypto.randomUUID();
-      accept(await agentRequest(`/${id}/messages`, { requestId: replyIds.current[partId], reply: { partId, ...answer } }));
+      accept(await agentRequest(`/${id}/messages`, { requestId: replyIds.current[partId], reply: { partId, ...answer }, model: readAgentModel() }));
     } finally { setPending(false); }
   };
   const decide = async (path: string, decision: unknown) => {

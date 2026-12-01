@@ -9,6 +9,7 @@ import { LogoMark, Wordmark } from "@/components/brand/Logo";
 import { ViewTransition } from "@/components/motion/ViewTransition";
 import { Icon } from "@/components/ui/Icon";
 import { AGENT_CHAT_CLOSE, AGENT_CHAT_OPEN, AGENT_COMPOSER_FOCUS } from "@/features/agent-chat/agent-handoff";
+import { AGENT_MODEL_MENU_ATTR, AgentModelPicker } from "@/features/agent-chat/AgentModelPicker";
 import { ResourceList, type ResourceKind } from "@/features/agent-chat/ResourceList";
 import "@/styles/agent-chat-framework.css";
 
@@ -18,6 +19,8 @@ import styles from "./home-start.module.css";
 const CONTEXT_ICON: Record<AgentContext["kind"], string> = { job: "target", record: "notebook", portfolio: "browsers" };
 /** 한 대화에 연결할 수 있는 자료 수(계약 `CreateAgentConversationSchema`). */
 const MAX_CONTEXTS = 10;
+/** 모델 메뉴는 문서 끝에 뜬다. 거기서 누르거나 초점이 가도 입력창을 접지 않는다. */
+const inModelMenu = (target: EventTarget | null) => target instanceof Element && target.closest(`[${AGENT_MODEL_MENU_ATTR}]`) !== null;
 const PICKER_TABS: readonly { kind: ResourceKind; label: string }[] = [
   { kind: "records", label: "기록" },
   { kind: "jobs", label: "공고" },
@@ -63,20 +66,18 @@ function HomeStartBody({ checkins, proposals, widgets }: { checkins: ReactNode; 
   // 입력창을 누르면 pill이 둥근 사각형으로 펴지고 도구 줄이 나타난다. 쓴 것이 남아 있으면 접지 않는다.
   const [focused, setFocused] = useState(false);
   const [picker, setPicker] = useState<ResourceKind | null>(null);
-  const [model, setModel] = useState<string | null>(null);
   // 지금 보낼 수 있는 계정인가. 모르면 null — 대화 화면이 다시 확인한다.
   const [sendable, setSendable] = useState<boolean | null>(null);
   const wrap = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const expanded = focused || picker !== null || text.length > 0 || attached.length > 0;
 
-  // 지금 대화에 쓰이는 모델. 서버가 알려 주는 값을 그대로 보인다.
+  // 지금 보낼 수 있는 계정인지 서버에 묻는다.
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/agent/access", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => (response.ok ? AgentChatAccessSchema.parse(await response.json()).data : null))
       .then((access) => {
-        setModel(access?.model ?? null);
         if (access) setSendable(access.enabled && !access.consentRequired && !access.creditsExhausted);
       })
       .catch(() => undefined);
@@ -93,7 +94,7 @@ function HomeStartBody({ checkins, proposals, widgets }: { checkins: ReactNode; 
   // 바깥을 누르면 접는다. blur만 보면 놓친다 — 자료 칩을 지우면 초점을 가진 단추가 사라져 blur가 오지 않는다.
   useEffect(() => {
     if (!focused) return;
-    const leave = (event: MouseEvent) => { if (!wrap.current?.contains(event.target as Node)) setFocused(false); };
+    const leave = (event: MouseEvent) => { if (!wrap.current?.contains(event.target as Node) && !inModelMenu(event.target)) setFocused(false); };
     document.addEventListener("mousedown", leave);
     return () => document.removeEventListener("mousedown", leave);
   }, [focused]);
@@ -134,7 +135,7 @@ function HomeStartBody({ checkins, proposals, widgets }: { checkins: ReactNode; 
     send();
   };
   const blur = (event: FocusEvent<HTMLFormElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+    if (!event.currentTarget.contains(event.relatedTarget) && !inModelMenu(event.relatedTarget)) setFocused(false);
   };
 
   return (
@@ -191,13 +192,7 @@ function HomeStartBody({ checkins, proposals, widgets }: { checkins: ReactNode; 
                     <Icon name="paperclip" size={14} />
                     파일
                   </button>
-                  {/* 모델은 서버 설정 하나로 정해진다. 고를 수 있게 되면 메뉴를 연다. */}
-                  {model ? (
-                    <button type="button" className={`${styles.tool} ${styles.toolModel}`} disabled title="모델 선택은 아직 지원하지 않습니다">
-                      {model.slice(0, 1).toUpperCase() + model.slice(1)}
-                      <Icon name="caret-down" size={11} />
-                    </button>
-                  ) : null}
+                  <AgentModelPicker className={`${styles.tool} ${styles.toolModel}`} />
                 </div>
                 <button type="submit" className={styles.send} aria-label="보내기" disabled={!text.trim() || pending}>
                   <Icon name="arrow-up" weight="bold" size={16} />

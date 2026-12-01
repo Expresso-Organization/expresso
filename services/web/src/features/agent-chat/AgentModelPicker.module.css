@@ -1,0 +1,52 @@
+/* AI 대화 모델 메뉴. 입력창 위로 뜨는 작은 판. */
+.menu {
+  width: 208px;
+  padding: 4px;
+  gap: 0;
+  border-radius: var(--ex-radius-card);
+  background: var(--ex-bg);
+  box-shadow: var(--ex-elevation-overlay);
+}
+
+.item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr 16px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ex-radius-control);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ex-fg);
+  cursor: pointer;
+  transition: background var(--ex-motion-instant);
+}
+
+.item:hover,
+.item:focus-visible {
+  outline: none;
+  background: var(--ex-bg-tint);
+}
+
+/* 모델 이름은 입력창 단추와 같은 브랜드 서체. 고른 줄은 이름을 굵게 한다. */
+.name {
+  font-family: var(--ex-font-brand);
+  font-size: var(--ex-text-sm);
+}
+
+.item[aria-checked="true"] .name {
+  font-weight: 600;
+}
+
+.hint {
+  font-size: var(--ex-text-xs);
+  color: var(--ex-fg-muted);
+}
+
+.check {
+  align-self: center;
+  color: var(--ex-accent-text);
+}
