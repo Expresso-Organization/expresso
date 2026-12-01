@@ -1468,7 +1468,8 @@ svg [data-morph] { transform-box: fill-box; }
 .fd-poster .cap i { font-size: 44px; color: var(--ex-crema); }
 /* 시연 영상 — 다음(→ · Space · 클릭)을 누르면 정지 화면 위를 덮고 소리와 함께 재생됩니다.
    장 전체(1920×1080)를 덮고, 재생할 때 덱이 전체화면이 아니면 함께 전체화면으로 바꿉니다. */
-.fd-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+/* 바탕을 칠하지 않습니다 — 프레임이 아직 그려지지 않은 순간에는 검은 판 대신 아래의 정지 화면이 보입니다 */
+.fd-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; z-index: 5; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
 .fd-video[data-film="playing"] .fd-film, .fd-video[data-film="paused"] .fd-film { opacity: 1; pointer-events: auto; cursor: pointer; }
 /* 들어갈 때(pre): 영상의 첫 화면은 이 정지 화면과 같은 바탕 · 같은 크기의 「Expresso」입니다.
    캡션과 「2.0」을 걷고 「Expresso」를 영상 첫 화면 자리로 옮긴 뒤 영상이 이어받습니다(.fd-tail은 스크립트가 감쌉니다). */
@@ -3295,12 +3296,25 @@ class Deck {
     if (tail) s.style.setProperty('--fd-dx', (tail.offsetWidth / 2) + 'px');
     v.muted = false;
     v.volume = 1;
-    v.currentTime = 0;
+    // 이미 처음이면 되감지 않습니다 — 되감기(seek)는 디코더를 비워 첫 프레임이 늦게 나옵니다
+    if (v.currentTime > 0) v.currentTime = 0;
     // 재생은 키 · 클릭 안에서 바로 시작합니다(소리 허용). 영상의 첫 1초는 정지 화면이라 그동안 정지 화면이 자리를 옮깁니다
     s.dataset.film = 'pre';
-    v.play().catch(() => {});
     clearTimeout(s._filmT);
-    s._filmT = setTimeout(() => { if (s.dataset.film === 'pre') s.dataset.film = v.paused ? 'paused' : 'playing'; }, 780);
+    // 정지 화면이 자리를 다 옮기고(780ms) 영상 시간이 실제로 흐르기 시작한 뒤에야 영상을 드러냅니다.
+    // 받기나 디코더 준비가 늦어도 그동안은 영상 첫 화면과 같은 정지 화면이 그대로 남습니다.
+    const token = (s._filmTok = {});
+    let moved = false, rolling = false;
+    const reveal = () => { if (moved && rolling && s._filmTok === token && s.dataset.film === 'pre') s.dataset.film = v.paused ? 'paused' : 'playing'; };
+    v.play().catch(() => { if (s._filmTok === token && s.dataset.film === 'pre') s.dataset.film = 'paused'; });
+    s._filmT = setTimeout(() => { moved = true; reveal(); }, 780);
+    const t0 = v.currentTime;
+    const watch = () => {
+      if (s._filmTok !== token || s.dataset.film !== 'pre') return;
+      if (!v.paused && v.readyState >= 3 && v.currentTime > t0 + 0.05) { rolling = true; reveal(); return; }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
     return true;
   }
   filmToggle() {
@@ -3315,6 +3329,7 @@ class Deck {
     const v = s.querySelector('.fd-film');
     if (!v || !s.dataset.film) return;
     clearTimeout(s._filmT);
+    s._filmTok = null;
     // 재생 중에 넘기면 소리를 짧게 줄이며 멈춥니다(뚝 끊기지 않게). 영상은 CSS로 서서히 사라집니다
     if (!v.paused) {
       const v0 = v.volume, t0 = performance.now();
@@ -3333,7 +3348,17 @@ class Deck {
       const v = s.querySelector('.fd-film');
       if (!v) return;
       /* 미리 보기(작업대 축소판)에서는 영상을 받지 않습니다 */
-      if (!PREVIEW) v.preload = 'auto';
+      if (!PREVIEW) {
+        v.preload = 'auto';
+        /* 브라우저는 앞부분만 받아 두고 멈추므로, 발표 중에 끊기지 않게 영상 전체를 미리 받아 둡니다.
+           다 받은 뒤 아직 재생 전이면 받아 둔 사본으로 바꿉니다. 받지 못하면 그대로 스트리밍합니다. */
+        if (/^https?:$/.test(location.protocol) && window.fetch) {
+          fetch(v.getAttribute('src'))
+            .then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+            .then((b) => { if (!s.dataset.film) { v.src = URL.createObjectURL(b); v.load(); } })
+            .catch(() => {});
+        }
+      }
       v.addEventListener('ended', () => { s.dataset.film = 'ended'; });
       v.addEventListener('click', (e) => { e.stopPropagation(); this.filmToggle(); });
     });
