@@ -11,12 +11,14 @@ describe("에이전트 대화 재생 키", () => {
     const other = [{ role: "user", text: "데이터 분석가로 일하고 싶어요" }, { role: "assistant", text: "다르게 쓴 답변" }, { role: "user", text: "판교 쪽이면 좋겠어요" }];
     expect(agentReplayKey({ userId: USER, messages })).toBe(agentReplayKey({ userId: USER, messages: other }));
   });
-  it("말 · 순서 · 계정 · 서버 계기가 다르면 다른 키다", () => {
+  it("말 · 순서 · 계정 · 모델 등급 · 서버 계기가 다르면 다른 키다. 고르지 않은 등급은 기본 등급과 같다", () => {
     const key = agentReplayKey({ userId: USER, messages });
     expect(agentReplayKey({ userId: USER, messages: messages.slice(0, 1) })).not.toBe(key);
     expect(agentReplayKey({ userId: USER, messages: [messages[2]!, messages[0]!] })).not.toBe(key);
     expect(agentReplayKey({ userId: id(9), messages })).not.toBe(key);
     expect(agentReplayKey({ userId: USER, messages, event: { kind: "brew_analysis_done", title: "공고" } })).not.toBe(key);
+    expect(agentReplayKey({ userId: USER, model: "opus", messages })).not.toBe(key);
+    expect(agentReplayKey({ userId: USER, model: "sonnet", messages })).toBe(key);
     const selected = (key: string) => [{ role: "user", text: "여기를 더 짧게", selection: { portfolioId: id(3), key } }];
     expect(agentReplayKey({ userId: USER, messages: selected("hero.title") })).not.toBe(agentReplayKey({ userId: USER, messages: selected("about.body") }));
   });

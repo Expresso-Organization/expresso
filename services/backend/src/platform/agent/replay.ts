@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { type AgentModelTier, DEFAULT_AGENT_MODEL } from "@expresso/contracts";
 import { paced, type ReplayPace } from "../ai/replay.js";
 
 /**
@@ -20,13 +21,14 @@ export const isAgentTape = (value: unknown): value is AgentTape =>
   !!value && typeof value === "object" && (value as AgentTape).version === 1 && typeof (value as AgentTape).prompt === "string" && Array.isArray((value as AgentTape).lines);
 
 /**
- * 같은 대화인가를 가르는 키. 사용자가 지금까지 보낸 말의 순서와 서버가 시작한 실행의 계기로 만든다.
+ * 같은 대화인가를 가르는 키. 사용자가 지금까지 보낸 말의 순서, 고른 모델 등급, 서버가 시작한 실행의 계기로 만든다.
  * 답변의 글과 id는 넣지 않는다 — 재생한 답변은 녹화 때와 id가 달라, 넣으면 둘째 턴부터 키가 어긋난다.
  */
-export function agentReplayKey(input: { userId: string; messages: readonly { role: string; text: string; selection?: unknown }[]; event?: { kind: string; title: string } | undefined }): string {
+export function agentReplayKey(input: { userId: string; model?: AgentModelTier | undefined; messages: readonly { role: string; text: string; selection?: unknown }[]; event?: { kind: string; title: string } | undefined }): string {
   // 다듬기 화면에서 고른 요소가 다르면 같은 말도 다른 요청이다.
   const said = input.messages.filter(message => message.role === "user").map(message => message.selection ? [message.text.trim(), message.selection] : message.text.trim());
-  const source = JSON.stringify({ userId: input.userId, said, event: input.event ? [input.event.kind, input.event.title] : null });
+  // 고른 모델 등급이 다르면 다른 답이다. 고르지 않은 것은 기본 등급과 같다.
+  const source = JSON.stringify({ userId: input.userId, model: input.model ?? DEFAULT_AGENT_MODEL, said, event: input.event ? [input.event.kind, input.event.title] : null });
   return createHash("sha256").update(source).digest("hex").slice(0, 32);
 }
 
