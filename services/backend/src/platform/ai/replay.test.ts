@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { AiCallOptions, AiCallSpec, AiClient, AiResult } from "./client.js";
 import type { MongoContext } from "../mongodb.js";
-import { createReplayDeps, EmailReplayGate, MemoryReplayStore, ReplayingAiClient, paced, type ReplayGate, type ReplayMode } from "./replay.js";
+import { createReplayDeps, DemoAccountReplayGate, MemoryReplayStore, ReplayingAiClient, paced, type ReplayGate, type ReplayMode } from "./replay.js";
 
 const DEMO = "00000000-0000-4000-8000-0000000000aa";
 const OTHER = "00000000-0000-4000-8000-0000000000bb";
@@ -89,11 +89,11 @@ describe("같은 입력의 구조화 호출 재생", () => {
 });
 
 describe("재생을 켠 계정", () => {
-  const users = new Map([[DEMO, { _id: DEMO, email: "Demo@Example.com" }], [OTHER, { _id: OTHER, email: "other@example.com" }]]);
+  const users = new Map<string, { _id: string; dummyKey?: string | null }>([[DEMO, { _id: DEMO, dummyKey: "data-analyst" }], [OTHER, { _id: OTHER, dummyKey: null }]]);
   const context = (findOne = vi.fn(async (filter: { _id: string }) => users.get(filter._id) ?? null)) => ({ findOne, db: { db: { collection: () => ({ findOne }) } } as unknown as MongoContext });
-  it("목록의 이메일인 계정만 통과한다. 대소문자는 가리지 않고 계정마다 한 번만 읽는다", async () => {
+  it("관리자가 만든 데모 계정만 통과하고, 계정마다 한 번만 읽는다", async () => {
     const { db, findOne } = context();
-    const gate = new EmailReplayGate(db, [" demo@example.com "]);
+    const gate = new DemoAccountReplayGate(db);
     expect(await gate.allows(DEMO)).toBe(true);
     expect(await gate.allows(DEMO)).toBe(true);
     expect(await gate.allows(OTHER)).toBe(false);
@@ -101,18 +101,14 @@ describe("재생을 켠 계정", () => {
     expect(await gate.allows(null)).toBe(false);
     expect(findOne).toHaveBeenCalledTimes(3);
   });
-  it("목록이 비었거나 계정을 읽지 못하면 통과시키지 않는다", async () => {
-    const empty = context();
-    expect(await new EmailReplayGate(empty.db, []).allows(DEMO)).toBe(false);
-    expect(empty.findOne).not.toHaveBeenCalled();
+  it("계정을 읽지 못하면 통과시키지 않는다", async () => {
     const broken = context(vi.fn(async () => { throw new Error("mongo down"); }));
-    expect(await new EmailReplayGate(broken.db, ["demo@example.com"]).allows(DEMO)).toBe(false);
+    expect(await new DemoAccountReplayGate(broken.db).allows(DEMO)).toBe(false);
   });
-  it("설정이 꺼져 있거나 계정이 없으면 저장소를 만들지 않는다", () => {
+  it("설정이 꺼져 있으면 저장소를 만들지 않는다", () => {
     const { db } = context();
     const config = { redisUrl: "redis://127.0.0.1:1" } as Parameters<typeof createReplayDeps>[0];
     expect(createReplayDeps(config, db)).toBeNull();
-    expect(createReplayDeps({ ...config, aiReplayMode: "replay", aiReplayUserEmails: [] }, db)).toBeNull();
-    expect(createReplayDeps({ ...config, aiReplayMode: "off", aiReplayUserEmails: ["demo@example.com"] }, db)).toBeNull();
+    expect(createReplayDeps({ ...config, aiReplayMode: "off" }, db)).toBeNull();
   });
 });

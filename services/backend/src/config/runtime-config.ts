@@ -115,15 +115,13 @@ const runtimeConfigSchema = z.object({
   /** 호출을 픽스처로 남긴다. 탐색이 회귀 테스트를 먹여살리는 지점. */
   AI_RECORD: z.stringbool().default(false),
   /**
-   * 같은 입력의 AI 응답 재생. 기본은 `off`.
+   * 같은 입력의 AI 응답 재생. 관리자가 만든 데모(더미) 계정에서만 돈다. 기본은 `replay`.
    *
-   * `record`는 항상 모델을 부르고 결과를 덮어써 둔다. `replay`는 저장한 결과가 있으면 모델을 부르지 않고
-   * 그 결과를 내보내며, 없으면 모델을 부르고 저장한다. `AI_REPLAY_USER_EMAILS`에 적은 계정에서만 돈다 —
-   * 목록이 비면 `off`와 같다. 절차는 `docs/operations/AI_RESPONSE_REPLAY.md`.
+   * `replay`는 저장한 결과가 있으면 모델을 부르지 않고 그 결과를 내보내며, 없으면 모델을 부르고 저장한다.
+   * `record`는 항상 모델을 부르고 결과를 덮어써 둔다. `off`는 저장도 재생도 하지 않는다.
+   * 절차는 `docs/operations/AI_RESPONSE_REPLAY.md`.
    */
-  AI_REPLAY_MODE: z.enum(["off", "record", "replay"]).default("off"),
-  /** 재생을 켤 계정의 이메일. 쉼표로 나눈다. */
-  AI_REPLAY_USER_EMAILS: z.string().default(""),
+  AI_REPLAY_MODE: z.enum(["off", "record", "replay"]).default("replay"),
   CLAUDE_CLI_PATH: z.string().min(1).default("claude"),
   CODEX_CLI_PATH: z.string().min(1).default("codex"),
   /**
@@ -198,9 +196,8 @@ export interface RuntimeConfig {
   aiTimeoutMs?: number;
   aiFixtureDir?: string;
   aiRecord?: boolean;
-  /** 없으면 `off`. `record` · `replay`는 `aiReplayUserEmails`의 계정에서만 돈다. */
+  /** 없으면 `off`. `record` · `replay`는 데모(더미) 계정에서만 돈다. */
   aiReplayMode?: "off" | "record" | "replay";
-  aiReplayUserEmails?: string[];
   claudeCliPath?: string;
   codexCliPath?: string;
   /** 없으면 사람이 쓰는 codex 홈을 그대로 쓴다. */
@@ -270,7 +267,6 @@ export function loadRuntimeConfig(
     aiFixtureDir: result.AI_FIXTURE_DIR,
     aiRecord: result.AI_RECORD,
     aiReplayMode: result.AI_REPLAY_MODE,
-    aiReplayUserEmails: result.AI_REPLAY_USER_EMAILS.split(",").map(email => email.trim().toLowerCase()).filter(Boolean),
     claudeCliPath: result.CLAUDE_CLI_PATH,
     codexCliPath: result.CODEX_CLI_PATH,
     codexHome: result.CODEX_HOME,

@@ -28,8 +28,8 @@ describe("loadRuntimeConfig", () => {
   });
 
   it("keeps AI response replay off by default and reads the listed accounts", () => {
-    expect(loadRuntimeConfig({})).toMatchObject({ aiReplayMode: "off", aiReplayUserEmails: [] });
-    expect(loadRuntimeConfig({ AI_REPLAY_MODE: "replay", AI_REPLAY_USER_EMAILS: " Demo@Example.com, ,second@example.com" })).toMatchObject({ aiReplayMode: "replay", aiReplayUserEmails: ["demo@example.com", "second@example.com"] });
+    expect(loadRuntimeConfig({})).toMatchObject({ aiReplayMode: "replay" });
+    expect(loadRuntimeConfig({ AI_REPLAY_MODE: "off" })).toMatchObject({ aiReplayMode: "off" });
     expect(() => loadRuntimeConfig({ AI_REPLAY_MODE: "always" })).toThrow();
   });
 

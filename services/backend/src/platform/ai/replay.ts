@@ -19,20 +19,20 @@ export type ReplayMode = "record" | "replay";
 /** 재생을 켠 계정인가. */
 export interface ReplayGate { allows(userId: string | null | undefined): Promise<boolean> }
 
-/** 이메일 목록으로 계정을 가른다. 계정마다 한 번만 읽는다. */
-export class EmailReplayGate implements ReplayGate {
-  readonly #emails: ReadonlySet<string>;
+/**
+ * 관리자가 관리 화면에서 만든 데모(더미) 계정만 통과시킨다 — `users.dummyKey`가 있는 계정이다.
+ * 실제 사용자는 재생하지 않는다. 계정마다 한 번만 읽는다.
+ */
+export class DemoAccountReplayGate implements ReplayGate {
   readonly #known = new Map<string, boolean>();
-  constructor(private readonly db: MongoContext, emails: readonly string[]) {
-    this.#emails = new Set(emails.map(email => email.trim().toLowerCase()).filter(Boolean));
-  }
+  constructor(private readonly db: MongoContext) {}
   async allows(userId: string | null | undefined): Promise<boolean> {
-    if (!userId || !this.#emails.size) return false;
+    if (!userId) return false;
     const known = this.#known.get(userId);
     if (known !== undefined) return known;
     try {
-      const user = await mongoCollections(this.db.db).users.findOne({ _id: userId }, { projection: { email: 1 } });
-      const allowed = !!user && this.#emails.has(user.email.toLowerCase());
+      const user = await mongoCollections(this.db.db).users.findOne({ _id: userId }, { projection: { dummyKey: 1 } });
+      const allowed = !!user?.dummyKey;
       this.#known.set(userId, allowed);
       return allowed;
     } catch {
@@ -147,11 +147,10 @@ export class ReplayingAiClient implements AiClient {
 
 export interface ReplayDeps { store: ReplayStore; gate: ReplayGate; mode: ReplayMode }
 
-/** 설정이 재생을 켰을 때만 저장소와 문을 만든다. 꺼져 있으면 null — Redis 연결도 만들지 않는다. */
+/** 재생은 데모 계정에서 기본으로 돈다. `AI_REPLAY_MODE=off`면 null — Redis 연결도 만들지 않는다. */
 export function createReplayDeps(config: RuntimeConfig, db: MongoContext): ReplayDeps | null {
   const mode = config.aiReplayMode ?? "off";
-  const emails = config.aiReplayUserEmails ?? [];
-  if (mode === "off" || !emails.length) return null;
-  console.info(JSON.stringify({ level: "info", event: "ai.replay_enabled", mode, accounts: emails.length }));
-  return { store: new RedisReplayStore(createStreamRedis(config.redisUrl)), gate: new EmailReplayGate(db, emails), mode };
+  if (mode === "off") return null;
+  console.info(JSON.stringify({ level: "info", event: "ai.replay_enabled", mode, accounts: "demo" }));
+  return { store: new RedisReplayStore(createStreamRedis(config.redisUrl)), gate: new DemoAccountReplayGate(db), mode };
 }

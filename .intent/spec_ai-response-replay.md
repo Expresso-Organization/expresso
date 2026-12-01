@@ -11,7 +11,7 @@ date: 2026-11-30
 
 ## 요구사항
 
-- [ ] `AI_REPLAY_MODE`(`off` 기본 · `record` · `replay`)와 `AI_REPLAY_USER_EMAILS`(쉼표로 나눈 이메일)가 없거나 `off`면 API · Worker의 동작이 지금과 같다.
+- [ ] `AI_REPLAY_MODE`(`replay` 기본 · `record` · `off`)는 관리자가 만든 데모(더미) 계정(`users.dummyKey`)에서만 돈다. 실제 사용자 계정과 `off`에서는 API · Worker의 동작이 지금과 같다.
 - [ ] 구조화 호출: `options.userId`가 목록의 계정이고 `callKey`가 같으면 `replay`에서 안쪽 클라이언트를 부르지 않고 저장한 `data`를 스키마로 다시 검증해 돌려준다. `onPartial`이 있으면 조각을 시간 간격을 두고 흘린다.
 - [ ] 구조화 호출 재생은 사용량 장부(`MeteredAiClient`)에 적히지 않는다.
 - [ ] 에이전트 대화: 키는 사용자 id · 서버 인증 여부 · 지금까지의 사용자 메시지 글 순서 · 서버 계기(event)로 만든다. `replay`에서 저장본이 있으면 SDK `query`를 부르지 않는다.
@@ -34,7 +34,7 @@ date: 2026-11-30
 
 ```mermaid
 flowchart TD
-  CFG["설정 AI_REPLAY_MODE · AI_REPLAY_USER_EMAILS"]:::changed --> GATE["ReplayGate"]:::changed
+  CFG["설정 AI_REPLAY_MODE · 데모 계정"]:::changed --> GATE["ReplayGate"]:::changed
   GATE --> RAC["ReplayingAiClient"]:::changed
   GATE --> RT["ClaudeAgentRuntime"]:::changed
   STORE["ReplayStore (Redis)"]:::changed --> RAC

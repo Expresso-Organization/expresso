@@ -14,7 +14,7 @@ date: 2026-11-30
 
 | 파일 | 무엇을 |
 |---|---|
-| `services/backend/src/config/runtime-config.ts` | `AI_REPLAY_MODE` · `AI_REPLAY_USER_EMAILS` 추가 |
+| `services/backend/src/config/runtime-config.ts` | `AI_REPLAY_MODE`(데모 계정 기본 `replay`) 추가 |
 | `services/backend/src/platform/ai/replay.ts` | `ReplayGate` · `ReplayStore` · `ReplayingAiClient` |
 | `services/backend/src/platform/ai/replay.test.ts` | 구조화 호출 저장 · 재생 · 계정 한정 · 스키마 어긋남 테스트 |
 | `services/backend/src/platform/ai/replay.integration.test.ts` | Redis 저장소 읽기 · 쓰기 · 만료 · 지우기(`TEST_REDIS_URL`이 있을 때) |
