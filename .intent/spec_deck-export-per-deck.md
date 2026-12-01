@@ -21,8 +21,8 @@ date: 2026-12-01
 | --- | --- | --- |
 | `프로젝트-제안서.html` | `downloads/project-proposal.pdf` | `downloads/project-proposal.pptx` |
 | `최종-발표-개정.html` | `downloads/final-presentation.pdf` | 없음 |
-| `최종-발표.html` | `downloads/final-presentation-v1.pdf` | 없음 |
-| `버전-히스토리-발표.html` | `downloads/version-history.pdf` | 없음 |
+| `최종-발표.html` | `downloads/final-presentation-v1.pdf` (`data-name="최종 발표 개정 전"`) | 없음 |
+| `버전-히스토리-발표.html` | `downloads/version-history.pdf` (`data-name="버전 히스토리"`) | 없음 |
 
 6. 세 PDF는 `scripts/deck-pdf.py`로 뽑는다.
 
