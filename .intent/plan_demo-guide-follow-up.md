@@ -18,6 +18,7 @@ date: 2026-12-01
 | `services/web/src/features/demo-guide/demo-state.ts` | `choose` 단계, `settle` |
 | `services/web/src/features/demo-guide/demo-state.test.ts` | `settle` · `choose` 복원 테스트 |
 | `services/web/src/features/demo-guide/DemoGuide.tsx` | 선택지 짚기 · 누르기, `look`에서 새 실행 따라가기 |
+| `services/web/src/features/demo-guide/DemoGuide.test.tsx` | 대화 화면을 흉내 낸 DOM에서 자동 · 직접 · 다른 시나리오 흐름 확인(로컬 서버를 띄울 수 없어 더함) |
 | `docs/operations/DEMO_GUIDE.md` | 조작 표와 포트폴리오 시나리오 설명 |
 
 구현 중 이 표에서 벗어나면 같은 커밋에서 이 파일을 고친다.
@@ -37,6 +38,7 @@ date: 2026-12-01
 ## 검증
 
 ```
+pnpm --filter "@expresso/web^..." build   # 테스트가 contracts dist를 본다
 pnpm --filter @expresso/web exec vitest run src/features/demo-guide
 pnpm --filter @expresso/web typecheck
 ```
