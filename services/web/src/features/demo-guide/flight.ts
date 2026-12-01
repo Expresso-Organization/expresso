@@ -4,6 +4,7 @@
  * 단계가 바뀌면 `fly()`를 부른다. 마크는 지금 자리에서 닻까지 낮은 호를 그리며 감속해 내려앉는다. 반동 · 늘어남 · 눌림은 쓰지 않는다.
  * 나는 동안에는 살짝 떠올라(위로 몇 px, 그림자가 넓고 옅어짐) 화면 위를 지나가는 깊이를 낸다. 기울이지 않는다.
  * 닻은 날아가는 동안에도 움직일 수 있다(스크롤) — 곡선의 끝을 매 프레임 지금 닻으로 다시 잡는다.
+ * 내용에 붙은 닻(`stuck`)은 내려앉은 뒤 늦음 없이 따라간다 — 스크롤하면 마크가 대상과 한 몸으로 움직인다.
  */
 export interface Anchor { x: number; y: number; size: number }
 
@@ -56,7 +57,7 @@ export class MarkMotion {
     this.#flight = { from: { x: this.x, y: this.y, size: this.size }, start: -1, duration: 0, bend: 0 };
   }
 
-  frame(now: number, anchor: Anchor) {
+  frame(now: number, anchor: Anchor, stuck = false) {
     if (!this.#placed) {
       this.#placed = true;
       Object.assign(this, { x: anchor.x, y: anchor.y, size: anchor.size });
@@ -90,8 +91,8 @@ export class MarkMotion {
       lift = Math.sin(Math.PI * p);
       if (t >= 1) { this.#flight = null; delete this.mark.dataset.flying; }
     } else {
-      // 닻이 움직이면(스크롤 · 타이핑) 미끄러지듯 따라간다. 프레임 간격으로 정해 화면이 버벅여도 늦게 따라오지 않는다.
-      const follow = this.reduced || this.held ? 1 : settle(now - (this.#last?.time ?? now), 90);
+      // 내용에 붙은 닻은 그대로 따른다. 타이핑 커서처럼 떨어져 움직이는 닻은 미끄러지듯 따라간다 — 프레임 간격으로 정해 화면이 버벅여도 늦게 따라오지 않는다.
+      const follow = this.reduced || this.held || stuck ? 1 : settle(now - (this.#last?.time ?? now), 90);
       this.x += (anchor.x - this.x) * follow;
       this.y += (anchor.y - this.y) * follow;
       this.size += (anchor.size - this.size) * follow;

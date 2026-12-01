@@ -23,6 +23,8 @@ import { BrewInterviewCard } from "./BrewInterviewCard";
 import { BrewMaterialsCard } from "./BrewMaterialsCard";
 import { BrewStartCard } from "./BrewStartCard";
 import { ConversationSwitcher } from "./ConversationSwitcher";
+import { useFlowingText } from "./useFlowingText";
+import { useHeldTools } from "./useHeldTools";
 import { AiProposalDiff } from "@/features/career-editor/ai/AiProposalDiff";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { ToolGroupRoot, ToolGroupContent, ToolGroupTrigger } from "@/components/assistant-ui/elements/tool-group.aui";
@@ -176,6 +178,8 @@ const RecordTool: ToolCallMessagePartComponent = props => {
   const name = tool?.name ?? props.toolName;
   const savedAnswers = state.conversation?.messages.flatMap(message => message.tools).filter(item => item.name === "답 저장" && item.status === "complete").length ?? 0;
   const step = (detail: ReactNode, summary: string | null = tool?.summary ?? null) => <ToolStep status={tool?.status ?? (props.status.type === "running" ? "running" : "complete")} icon={TOOL_ICONS[name] ?? "wrench"} title={name} summary={summary ?? undefined}>{detail}</ToolStep>;
+  // 방금 붙은 카드는 잠시 진행 중으로만 보인다(`useHeldTools`).
+  if (useContext(HeldContext).has(props.toolCallId)) return <ToolStep status="running" icon={TOOL_ICONS[name] ?? "wrench"} title={name} />;
   // 대화에서 시작한 제작. 진행과 결과는 카드가 서버에서 읽는다. 제작을 여는 일은 AI를 부르지 않으므로 실행 중에만 막는다.
   if (tool?.brewStart) return step(<BrewStartCard conversationId={state.id} start={tool.brewStart} disabled={busy} onOpen={() => state.openBrew(tool.brewStart!.startId)} onAnnounce={() => state.announceBrew(tool.brewStart!.startId)} />, null);
   // 서버가 붙인 「재료 고르기」. 목록과 고른 것은 카드가 읽고 저장한다. 고르기는 AI를 부르지 않아 답이 도는 동안에도 쓸 수 있지만,
@@ -216,7 +220,8 @@ function BelowParts() {
   const messageId = useAuiState(s => s.message.id);
   const messages = state.conversation?.messages ?? [];
   const index = messages.findIndex(message => message.id === messageId);
-  const tools = index < 0 ? [] : messages[index]!.tools.filter(isBelowTool);
+  const held = useContext(HeldContext);
+  const tools = index < 0 ? [] : messages[index]!.tools.filter(tool => isBelowTool(tool) && !held.has(tool.id));
   if (!tools.length) return null;
   const busy = state.pending || state.conversation?.run?.status === "running";
   const context = partContext(state, page, busy, canSend && !busy && index === messages.length - 1);
@@ -241,6 +246,9 @@ function Proposal({ proposal, beforeDocument, undone }: { proposal: AiEditPropos
 }
 /** 홈의 입력창이 대화를 시작하며 이 입력창 자리로 옮겨 오는 전환. 홈의 입력창과 이름 · 타입이 같아야 짝이 된다. */
 const HOME_COMPOSER_TRANSITION = { name: "agent-composer", share: { [AGENT_CHAT_OPEN]: "composer-morph", [AGENT_CHAT_CLOSE]: "composer-return" } };
+const NO_MESSAGES: AgentMessage[] = [];
+/** 방금 붙어 아직 진행 중으로 보이는 카드의 id. */
+const HeldContext = createContext<ReadonlySet<string>>(new Set());
 const convertMessage = (message: AgentMessage): ThreadMessageLike => ({
   id: message.id, role: message.role, createdAt: new Date(message.createdAt),
   ...(message.selection || message.attachments?.length ? { metadata: { custom: { ...(message.selection ? { selection: message.selection } : {}), ...(message.attachments?.length ? { attachments: message.attachments } : {}) } } } : {}),
@@ -347,13 +355,17 @@ export function AgentChat({ job, page, standalone = false, fresh = false, chatId
   }, [router, running, state.conversation?.id]);
   const attachmentState = useAttachmentState();
   const serverMessages = state.conversation?.messages;
+  // 실행 중인 답변은 0.5초마다 오는 묶음을 고르게 흘려 보인다.
+  const flowing = useFlowingText(serverMessages ?? NO_MESSAGES, running);
+  // 방금 붙은 카드는 1초쯤 진행 중으로 보인 뒤 펼친다.
+  const held = useHeldTools(state.conversation?.id ?? null, serverMessages);
   const messages = useMemo(() => {
-    const list = serverMessages ?? [];
+    const list = flowing;
     if (!arrival) return list;
     const first = list.find(message => message.role === "user");
     if (!first) return [...list, { id: arrival.id, role: "user" as const, text: arrival.text, tools: [], createdAt: arrival.createdAt }];
     return list.map(message => message === first ? { ...message, id: arrival.id } : message);
-  }, [serverMessages, arrival]);
+  }, [flowing, arrival]);
   const arrivalId = arrival?.id;
   const convert = useCallback((message: AgentMessage): ThreadMessageLike => {
     const converted = convertMessage(message);
@@ -447,7 +459,7 @@ export function AgentChat({ job, page, standalone = false, fresh = false, chatId
   const canRetry = !!lastRun && ["failed", "interrupted", "cancelled"].includes(lastRun.status) && lastMessage?.role === "assistant" && (beforeLast?.id === lastRun.requestId || lastMessage.id === lastRun.requestId);
   const retryButton = canRetry ? <Button variant="outline" size="sm" className={styles.retryButton} disabled={!canSend || state.pending} onClick={() => void state.retry()}><Icon name="arrow-clockwise" size={13} />다시 보내기</Button> : null;
   const missing = context && state.conversation && !state.conversation.contexts.some(ref => ref.kind === context.kind && ref.id === context.id);
-  return <ChatContext.Provider value={state}><JobContext.Provider value={job ?? null}><WelcomeContext.Provider value={welcome}><PageContext.Provider value={page ?? null}><SendContext.Provider value={canSend}><AssistantRuntimeProvider runtime={runtime}><AttachmentsProvider value={attachmentState}>
+  return <ChatContext.Provider value={state}><JobContext.Provider value={job ?? null}><WelcomeContext.Provider value={welcome}><PageContext.Provider value={page ?? null}><SendContext.Provider value={canSend}><AssistantRuntimeProvider runtime={runtime}><AttachmentsProvider value={attachmentState}><HeldContext.Provider value={held}>
     {preview ? <ResourcePreview resource={preview} onClose={() => setPreview(null)} selected={!!state.conversation?.contexts.some(ref => ref.kind === preview.kind && ref.id === preview.id)} disabled={contextDisabled} onToggle={toggleContext} /> : null}
     <AgentConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onConsented={() => setAccess(current => current ? { ...current, consentRequired: false } : current)} />
     <section
@@ -489,5 +501,5 @@ export function AgentChat({ job, page, standalone = false, fresh = false, chatId
       </div>
       {standalone && !staged ? <ConversationSwitcher contexts={state.conversation?.contexts ?? []} contextDisabled={contextDisabled} onToggleContext={toggleContext} onPreview={setPreview} inline currentId={state.id} conversations={state.list} disabled={state.pending} onSelect={state.select} /> : null}
     </section>
-  </AttachmentsProvider></AssistantRuntimeProvider></SendContext.Provider></PageContext.Provider></WelcomeContext.Provider></JobContext.Provider></ChatContext.Provider>;
+  </HeldContext.Provider></AttachmentsProvider></AssistantRuntimeProvider></SendContext.Provider></PageContext.Provider></WelcomeContext.Provider></JobContext.Provider></ChatContext.Provider>;
 }
