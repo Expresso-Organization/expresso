@@ -11,6 +11,11 @@ export interface DemoScenario {
   icon: string;
   /** 입력창에 타이핑할 말. */
   prompt: string;
+  /**
+   * 답에 선택지가 뜨면 마크가 첫 선택지를 짚는가. 자동 재생이면 누르고, 직접 보내기면 발표자를 기다린다.
+   * 공고를 고르게 한 뒤에야 이어지는 시나리오만 켠다 — 인터뷰처럼 답을 보여 주려는 선택지까지 대신 고르지 않는다.
+   */
+  choose?: boolean;
 }
 
 export const DEMO_SCENARIOS: readonly DemoScenario[] = [
@@ -24,6 +29,7 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
   { label: "새 기록", icon: "note-pencil", prompt: "내 경험을 기록으로 남기고 싶어. 한 번에 하나씩 질문해 줘" },
   // 공고를 찾아 내 기록을 근거로 견주는 표를 그린다.
   { label: "공고 비교", icon: "scales", prompt: "판교 근처 데이터 분석가 공고 중 나와 잘 맞는 두 곳을 내 기록 기준으로 표로 비교해 줘" },
-  // 공고를 찾아 고르게 한 뒤 포트폴리오 제작(공고 분석 → 재료 → 인터뷰 → 디자인)을 연다.
-  { label: "포트폴리오", icon: "browsers", prompt: "판교 근처 데이터 분석가 공고에 지원할 포트폴리오를 만들어 줘" },
+  // 공고를 찾아 선택지로 고르게 한 뒤 포트폴리오 제작 카드를 세우고, 공고 분석이 끝나면 서버가 결과를 한 번 더 알린다.
+  // 마크가 첫 공고를 짚고(choose) 이어지는 답을 차례로 따라간다.
+  { label: "포트폴리오", icon: "browsers", prompt: "판교 근처 데이터 분석가 공고에 지원할 포트폴리오를 만들어 줘", choose: true },
 ];

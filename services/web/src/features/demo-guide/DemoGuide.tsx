@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
 import { AGENT_CHAT_CLOSE } from "@/features/agent-chat/agent-handoff";
 import { DEMO_SCENARIOS } from "./script";
-import { advance, canPick, fanPositions, pickCard, play, readDemoState, writeDemoState, type DemoMode, type DemoPhase, type DemoState } from "./demo-state";
+import { advance, canPick, fanPositions, pickCard, play, readDemoState, settle, writeDemoState, type DemoMode, type DemoPhase, type DemoState } from "./demo-state";
 import { MarkCharacter, MARK_SEAT, type MarkMood } from "./MarkCharacter";
 import { MarkMotion, type Anchor } from "./flight";
 import styles from "./DemoGuide.module.css";
@@ -15,8 +15,9 @@ import styles from "./DemoGuide.module.css";
  * 시연 안내 오버레이. 관리자가 데모 계정으로 들어간 앱 화면 위에 마크 캐릭터를 띄운다(`DemoGuideGate`). 앱 레이아웃에 있어 홈 → 대화 이동에도 이어진다.
  *
  * 마크를 누르면 화면 안쪽으로 시나리오 메뉴가 부채꼴로 펼쳐진다. 시나리오를 고르면 새 대화를 열고, 마크가 입력창에 그 말을
- * 타이핑하고, 보내기 단추를 짚는다(자동이면 직접 보내고, 직접 보내기면 발표자가 누른다). 답이 오는 동안 김을 올리고,
- * 답이 끝나면 새 카드 곁으로 날아가 앉는다. 화면에는 선도 칠도 더하지 않는다. 오버레이는 마크와 메뉴 말고는 포인터를 받지 않는다.
+ * 타이핑하고, 보내기 단추를 짚는다(자동이면 직접 보내고, 직접 보내기면 발표자가 누른다). 답이 오는 동안 커피가 차오르고,
+ * 답이 끝나면 새 카드 곁으로 날아가 앉는다. 선택지를 짚는 시나리오(`DemoScenario.choose`)면 답의 첫 선택지를 보내기 단추처럼 짚는다.
+ * 카드 곁에 있을 때 새 답이 시작되면(선택지를 눌렀거나 서버가 공고 분석 결과를 알릴 때) 다시 우려내고 그 답을 따라간다. 화면에는 선도 칠도 더하지 않는다. 오버레이는 마크와 메뉴 말고는 포인터를 받지 않는다.
  * 쉬는 동안(소개 · 카드 곁) 마크를 끌면 놓은 자리에 머문다. 다음 시나리오를 재생하면 다시 볼 곳으로 날아간다.
  * 리모컨의 → · PageDown은 다음 시나리오를 재생한다(보내기 단계에서는 보낸다). Esc는 메뉴 닫기, 메뉴가 없으면 숨기기 · 다시 보이기다.
  *
@@ -40,7 +41,7 @@ export function DemoGuide() {
   return createPortal(<DemoStage state={state} setState={setState} />, document.body);
 }
 
-const MOOD: Record<DemoPhase, MarkMood> = { intro: "idle", open: "idle", type: "type", send: "tap", brew: "brew", look: "look" };
+const MOOD: Record<DemoPhase, MarkMood> = { intro: "idle", open: "idle", type: "type", send: "tap", brew: "brew", choose: "tap", look: "look" };
 /** 발표장 화면에서 멀리서도 보이는 크기. 그림 상자 기준이고 컵은 그 절반 남짓이다. */
 const SIZE = { large: 104, small: 76 };
 /** 컵 가운데가 그림 상자에서 놓인 자리(가운데 기준 비율). 메뉴는 컵에서 펼쳐진다. */
@@ -127,15 +128,15 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     // 시나리오와 단계가 정한다. 실행 중이던 답이 끝나면 그때 친다.
   }, [state.phase, state.scenario, running]);
 
-  // 보내기: 자동 재생이면 마크가 단추를 한 번 짚은 뒤 보낸다. 직접 보내기면 발표자가 누를 때까지 기다린다.
+  // 보내기 · 선택지 짚기: 자동 재생이면 마크가 단추를 한 번 짚은 뒤 누른다. 직접 보내기면 발표자가 누를 때까지 기다린다.
   useEffect(() => {
-    if (state.phase !== "send" || state.mode !== "auto") return;
-    const timer = window.setTimeout(() => sendButton()?.click(), 1400);
+    if ((state.phase !== "send" && state.phase !== "choose") || state.mode !== "auto") return;
+    const timer = window.setTimeout(() => pressTarget(state.phase)?.click(), 1400);
     return () => window.clearTimeout(timer);
   }, [state.phase, state.mode]);
-  // 답이 시작되면 우려내기로 간다.
+  // 답이 시작되면 우려내기로 간다. 카드 곁에서 시작된 답은 발표자가 누른 카드 단추나 서버가 알린 일(공고 분석 끝)의 답이다.
   useEffect(() => {
-    if (state.phase === "send" && running) update(current => ({ ...current, phase: "brew" }));
+    if ((state.phase === "send" || state.phase === "choose" || state.phase === "look") && running) update(current => ({ ...current, phase: "brew" }));
   }, [state.phase, running]);
 
   // 우려내기: 답이 끝나고(실행이 멈춘 채 잠시 지나고) 새 답변이 늘었으면 카드로 간다. 다시 마운트돼 대화를 불러오는 중에는 넘어가지 않는다.
@@ -143,13 +144,14 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     if (state.phase !== "brew" || running) return;
     const timer = window.setTimeout(() => {
       if (assistantCount() > state.sentAssistants) {
-        update(current => ({ ...current, phase: "look" }));
-        const card = pickCard(lastAssistant());
-        card?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const choice = choiceButton();
+        update(current => settle(current, { assistants: assistantCount(), choice: !!choice }));
+        const next = choice && state.scenario !== null && DEMO_SCENARIOS[state.scenario]?.choose ? choice : pickCard(lastAssistant());
+        next?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.sentAssistants, running]);
+  }, [state.phase, state.scenario, state.sentAssistants, running]);
 
   const openMenu = () => {
     const m = motion.current;
@@ -170,7 +172,7 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
       if (event.key !== "ArrowRight" && event.key !== "PageDown") return;
       event.preventDefault();
       if (event.repeat) return;
-      if (phase.current === "send") { sendButton()?.click(); return; }
+      if (phase.current === "send" || phase.current === "choose") { pressTarget(phase.current)?.click(); return; }
       setMenu(null);
       update(current => advance(current, DEMO_SCENARIOS.length));
     };
@@ -178,12 +180,13 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
 
-  // 마크를 누르면: 기다리는 단계에서는 메뉴를 열고 닫는다. 보내기 단계에서는 보낸다.
+  // 마크를 누르면: 기다리는 단계에서는 메뉴를 열고 닫는다. 보내기 · 선택지 짚기 단계에서는 그 단추를 누른다.
   const picking = canPick(state.phase);
-  const clickable = picking || state.phase === "send";
+  const pressing = state.phase === "send" || state.phase === "choose";
+  const clickable = picking || pressing;
   const onMark = () => {
     if (dragged.current) { dragged.current = false; return; }
-    if (state.phase === "send") { sendButton()?.click(); return; }
+    if (pressing) { pressTarget(state.phase)?.click(); return; }
     if (!picking) return;
     if (menu) setMenu(null); else openMenu();
   };
@@ -282,6 +285,10 @@ const composerBox = () => document.querySelector('[data-slot="aui_composer-shell
 const composerInput = () => composerBox()?.querySelector<HTMLTextAreaElement>("textarea") ?? null;
 const sendButton = () => document.querySelector<HTMLButtonElement>(".aui-composer-send") ?? composerBox()?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
 const isRunning = () => !!document.querySelector(".aui-composer-cancel");
+/** 마지막 답변의 열린 단일 선택지 중 첫 단추(`ChoicePart`). 답했거나 보내는 중이면 단추가 꺼져 있어 없다. */
+const choiceButton = () => lastAssistant()?.querySelector<HTMLButtonElement>('section[aria-label="선택지 질문"][data-state="open"] button[role="radio"]:not(:disabled)') ?? null;
+/** 보내기 · 선택지 짚기 단계에서 마크가 누를 단추. */
+const pressTarget = (phase: DemoPhase) => (phase === "choose" ? choiceButton() : phase === "send" ? sendButton() : null);
 /** React가 관리하는 입력창에 글을 넣는다. 값을 직접 바꾸고 입력 이벤트를 보내야 화면의 상태가 따라온다. */
 function typeInto(text: string) {
   const input = composerInput();
@@ -321,7 +328,14 @@ function measure(phase: DemoPhase): Anchor {
     const size = SIZE.small;
     return inside(rect.left + rect.width / 2 - size * 0.42, rect.top + rect.height / 2 - size * 0.72, size);
   }
-  if (phase === "brew") {
+  // 선택지는 단추 오른쪽 끝에 앉는다 — 선택지 글을 가리지 않는다. 보내는 중이라 단추가 꺼지면 답변 위로 물러난다.
+  const choice = phase === "choose" ? choiceButton() : null;
+  if (choice) {
+    const rect = choice.getBoundingClientRect();
+    const size = SIZE.small;
+    return inside(rect.right - size * 0.42, rect.top + rect.height / 2 - size * 0.72, size);
+  }
+  if (phase === "brew" || phase === "choose") {
     const anchor = perch(lastAssistant(), 14, SIZE.large);
     if (anchor) return anchor;
   }

@@ -1,3 +1,5 @@
+import { DEMO_SCENARIOS } from "./script";
+
 /**
  * 시연 진행 상태.
  *
@@ -17,7 +19,9 @@ export type DemoPhase =
   | "send"
   /** 답이 만들어지는 동안 우려낸다. */
   | "brew"
-  /** 새로 뜬 카드 곁에 앉는다. 마크를 누르면 다시 메뉴가 열린다. */
+  /** 답의 첫 선택지를 짚는다(`DemoScenario.choose`). 자동이면 마크가 누르고, 직접이면 발표자가 누르기를 기다린다. */
+  | "choose"
+  /** 새로 뜬 카드 곁에 앉는다. 마크를 누르면 다시 메뉴가 열린다. 새 답이 시작되면 다시 우려낸다. */
   | "look";
 
 /** 자동: 타이핑부터 보내기 · 카드까지 마크가 진행한다. 직접: 보내기는 발표자가 누른다. */
@@ -30,14 +34,14 @@ export interface DemoState {
   mode: DemoMode;
   /** Esc로 숨겼는가. */
   hidden: boolean;
-  /** 보내기 직전 화면에 있던 답변의 수. 다시 마운트된 뒤 새 답이 왔는지 이 수와 견준다. */
+  /** 보내기 직전(또는 앞선 답을 마친 때) 화면에 있던 답변의 수. 다시 마운트된 뒤 새 답이 왔는지 이 수와 견준다. */
   sentAssistants: number;
 }
 
 type DemoStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export const DEMO_STORAGE_KEY = "ex-demo-guide";
-const PHASES: readonly DemoPhase[] = ["intro", "open", "type", "send", "brew", "look"];
+const PHASES: readonly DemoPhase[] = ["intro", "open", "type", "send", "brew", "choose", "look"];
 const fresh = (mode: DemoMode = "auto"): DemoState => ({ scenario: null, phase: "intro", mode, hidden: false, sentAssistants: 0 });
 
 /** `?demo=0`으로 끈 탭에 남기는 값. 다시 마운트돼도 켜지지 않게 한다. */
@@ -74,7 +78,16 @@ export function play(state: DemoState, scenario: number): DemoState {
   return { ...state, scenario, phase: "open", sentAssistants: 0 };
 }
 
-/** 메뉴를 열 수 있는 단계. 재생 중(타이핑 · 보내기 · 우려내기)에는 열지 않는다. */
+/**
+ * 답이 끝났을 때 다음 단계. 시나리오가 선택지를 짚고(`choose`) 마지막 답에 열린 선택지가 있으면 choose, 아니면 look이다.
+ * 지금의 답변 수를 적어 둔다 — 그 뒤에 새 답이 시작되면(선택지를 눌렀거나 서버가 결과를 알릴 때) 다시 우려내고, 이 수보다 늘어야 넘어간다.
+ */
+export function settle(state: DemoState, screen: { assistants: number; choice: boolean }): DemoState {
+  const choose = screen.choice && state.scenario !== null && !!DEMO_SCENARIOS[state.scenario]?.choose;
+  return { ...state, phase: choose ? "choose" : "look", sentAssistants: screen.assistants };
+}
+
+/** 메뉴를 열 수 있는 단계. 재생 중(타이핑 · 보내기 · 우려내기 · 선택지 짚기)에는 열지 않는다. */
 export const canPick = (phase: DemoPhase) => phase === "intro" || phase === "look";
 
 /** 리모컨의 다음: 기다리는 단계에서 다음 시나리오를 재생한다. 마지막 시나리오 뒤에는 넘어가지 않는다. */

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { advance, canPick, DEMO_STORAGE_KEY, fanPositions, pickCard, play, readDemoState, writeDemoState, type DemoState } from "./demo-state";
+import { advance, canPick, DEMO_STORAGE_KEY, fanPositions, pickCard, play, readDemoState, settle, writeDemoState, type DemoState } from "./demo-state";
 import { DEMO_SCENARIOS } from "./script";
 
 const memory = () => { const rows = new Map<string, string>(); return { rows, getItem: (key: string) => rows.get(key) ?? null, setItem: (key: string, value: string) => { rows.set(key, value); }, removeItem: (key: string) => { rows.delete(key); } }; };
@@ -109,5 +109,32 @@ describe("비출 카드 고르기", () => {
     const root = message(`<div data-slot="aui_assistant-message-content" id="content"><div data-h="200"><div class="aui-md">글</div></div></div>`);
     expect(pickCard(root, height)?.id).toBe("content");
     expect(pickCard(null, height)).toBeNull();
+  });
+});
+
+describe("이어지는 답", () => {
+  const portfolio = DEMO_SCENARIOS.findIndex(scenario => scenario.choose);
+  it("포트폴리오 시나리오만 선택지를 짚는다", () => {
+    expect(portfolio).toBeGreaterThanOrEqual(0);
+    expect(DEMO_SCENARIOS.filter(scenario => scenario.choose).map(scenario => scenario.label)).toEqual(["포트폴리오"]);
+  });
+  it("답이 끝났을 때 짚을 선택지가 있으면 choose, 없으면 look으로 가고 지금의 답변 수를 적는다", () => {
+    const brewing = { ...at(portfolio, "brew"), sentAssistants: 1 };
+    expect(settle(brewing, { assistants: 2, choice: true })).toEqual({ ...brewing, phase: "choose", sentAssistants: 2 });
+    expect(settle(brewing, { assistants: 2, choice: false })).toEqual({ ...brewing, phase: "look", sentAssistants: 2 });
+  });
+  it("선택지를 짚지 않는 시나리오는 선택지가 있어도 look으로 간다", () => {
+    const record = DEMO_SCENARIOS.findIndex(scenario => scenario.label === "새 기록");
+    expect(settle({ ...at(record, "brew"), sentAssistants: 1 }, { assistants: 2, choice: true }).phase).toBe("look");
+  });
+  it("choose에서는 메뉴를 열지 않고 리모컨으로 다음 시나리오로 넘어가지 않는다", () => {
+    expect(canPick("choose")).toBe(false);
+    expect(advance(at(portfolio, "choose"), DEMO_SCENARIOS.length)).toEqual(at(portfolio, "choose"));
+  });
+  it("choose 단계는 다시 마운트돼도 이어 받는다", () => {
+    const storage = memory();
+    const choosing = { ...at(portfolio, "choose", "manual"), sentAssistants: 3 };
+    writeDemoState(choosing, storage);
+    expect(readDemoState("?chat=abc", storage)).toEqual(choosing);
   });
 });
