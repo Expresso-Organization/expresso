@@ -2110,7 +2110,7 @@ svg [data-morph] { transform-box: fill-box; }
       <div class="fp-cols fp-toc fd-toc">
         <div class="in dl-3"><div class="n">1</div><div class="t">문제의식</div><ul><li><span data-ch="toc-bg" style="display: inline-block">선정 배경</span></li><li>포트폴리오 표현 방식</li></ul></div>
         <div class="in dl-4"><div class="n">2</div><div class="t">프로젝트 정체성과 핵심 가치</div><ul><li>서비스 개요</li><li>이름의 뜻</li><li>벤치마킹 사례와 차별점</li><li>서비스 흐름</li><li>주요 기능<ul class="sub"><li>커리어 기록</li><li>채용 공고 검색</li><li>포트폴리오 생성</li><li>배포와 분석</li></ul></li></ul></div>
-        <div class="in dl-5"><div class="n">3</div><div class="t">주요 아키텍처</div><ul><li>시스템 구성</li><li>AI 모델 구성</li><li>추천 모델 개발 이유</li><li>추천 모델 아키텍처</li><li>추천 모델 학습 데이터</li><li>추천 모델 평가 결과</li></ul></div>
+        <div class="in dl-5"><div class="n">3</div><div class="t">주요 아키텍처</div><ul><li>시스템 구성</li><li>AI 모델 구성</li><li>추천 모델 개발 이유</li><li>추천 모델 아키텍처</li><li>추천 모델 학습 데이터</li><li>합성 데이터 구축</li><li>추천 모델 평가 결과</li></ul></div>
         <div class="in dl-6"><div class="n">4</div><div class="t">개발 과정</div>
           <ul><li>개발 범위</li><li>1.0 설계 범위 완성</li><li>Expresso 1.0의 한계</li><li>활동 탐색</li><li>퍼스널 컨텍스트 구조</li><li>개발팀 구성 및 역할</li></ul>
         </div>
@@ -2665,6 +2665,83 @@ svg [data-morph] { transform-box: fill-box; }
         </g>
       </svg>
     </div>
+  </div>
+</section>
+
+<section class="slide fp" data-title="실제 데이터 기반 합성 데이터 구축" data-kind="자료 · 합성 · 결과 흐름">
+  <div class="frame">
+    <div class="hd in in-fade dl-1"><svg class="mark" viewBox="0 0 54 48" width="44" height="39" aria-hidden="true"><circle cx="38.13" cy="24.0" r="9.33" style="fill:none;stroke:var(--ex-crema);stroke-width:3.99"/><circle cx="22.0" cy="24.0" r="21.93" style="fill:var(--ex-surface-50)"/><path d="M5.15 26.28 A17 17 0 0 0 38.85 26.28 Z" style="fill:var(--ex-espresso)"/><circle cx="22.0" cy="24.0" r="17.0" style="fill:none;stroke:var(--ex-espresso);stroke-width:5.5"/></svg><span class="hd-wm">Expresso</span><span class="no">3</span><span class="sec">주요 아키텍처</span><span class="pg"></span></div>
+    <div class="head in dl-2">
+      <h2>실제 데이터 기반 합성 데이터 구축</h2>
+      <p class="sub">상세 커리어 기록의 부족을 보완하기 위한 근거 기반 프로필 합성</p>
+    </div>
+    <div class="body">
+      <!-- 제안서 「실제 데이터 기반 합성 데이터 구축」(프로젝트-제안서.html)의 그림을 발표 지면 크기로 옮김 -->
+      <svg class="fd-distill fd-synth" viewBox="0 0 1712 650" style="width: 1712px; height: 650px; flex: none; max-width: none; max-height: none" role="img" aria-label="공개 데이터에서 다수 사용자의 상세 커리어 기록을 확보하기 어려워 합성 데이터를 구축. 청년패널조사의 학력·직업·경력 집계 분포로 가상 프로필의 골격을, AI Hub 채용면접 인터뷰의 실제 경험 서술로 커리어 기록 내용의 근거를 얻고, 조건부 LLM 합성으로 사건·연차·수치는 보존하고 상황·작업 과정·회고는 확장해 가상 사용자 프로필을 생성">
+        <defs>
+          <marker id="fds-tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 2L8 5L2 8" fill="none" stroke="#8596AF" stroke-width="1.5"></path></marker>
+        </defs>
+
+        <g class="in dl-3">
+          <rect x="0" y="0" width="1712" height="68" rx="14" style="fill:#F6F8FB;stroke:#E3E9F1;stroke-width:1.4"></rect>
+          <text class="k" x="28" y="43" style="font-size:23px">데이터 확보의 한계</text>
+          <text class="d" x="248" y="43">조사한 공개 데이터에서 충분한 다수 사용자의 상세 커리어 기록을 확보하기 어려워 합성 데이터 구축</text>
+        </g>
+
+        <!-- 01 실제 자료 -->
+        <g class="in dl-4">
+          <text class="k" x="0" y="130">01　실제 자료</text>
+          <rect x="0" y="152" width="500" height="186" rx="16" style="fill:#FFFFFF;stroke:#D9E3EF;stroke-width:1.6"></rect>
+          <image href="assets/training-method/keis.svg" x="24" y="176" width="176" height="44"></image>
+          <a href="https://survey.keis.or.kr/yp/yp02.jsp" target="_blank" rel="noopener noreferrer" aria-label="청년패널조사 자료 페이지 새 탭에서 열기" style="cursor:pointer"><text class="t" x="226" y="210" style="font-size:30px">청년패널조사</text><path d="M424 205 l14 -14 m-12 0 h12 v12" style="fill:none;stroke:#7587A1;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round" aria-hidden="true"></path></a>
+          <text class="d" x="24" y="268">학력 · 직업 · 경력의 집계 분포</text>
+          <text class="d" x="24" y="308" style="fill:#806497;font-weight:600">가상 프로필의 골격 구성</text>
+
+          <rect x="0" y="366" width="500" height="186" rx="16" style="fill:#FFFFFF;stroke:#D9E3EF;stroke-width:1.6"></rect>
+          <svg x="24" y="390" width="156" height="44" viewBox="0 0 135 38"><image href="assets/training-method/aihub-sprite.png" width="189" height="140"></image></svg>
+          <a href="https://www.aihub.or.kr/aihubdata/data/view.do?srchOptnCnd=OPTNCND001&amp;currMenu=115&amp;topMenu=100&amp;searchKeyword=채용&amp;aihubDataSe=data&amp;dataSetSn=71592" target="_blank" rel="noopener noreferrer" aria-label="채용면접 인터뷰 자료 페이지 새 탭에서 열기" style="cursor:pointer"><text class="t" x="226" y="424" style="font-size:30px">채용면접 인터뷰</text><path d="M462 419 l14 -14 m-12 0 h12 v12" style="fill:none;stroke:#7587A1;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round" aria-hidden="true"></path></a>
+          <text class="d" x="24" y="482">실제 경험의 역할 · 행동 · 성과</text>
+          <text class="d" x="24" y="522" style="fill:#806497;font-weight:600">커리어 기록 내용의 근거</text>
+        </g>
+
+        <!-- 02 조건부 LLM 합성 -->
+        <g class="in dl-5">
+          <path d="M512 245H570V322H632" style="fill:none;stroke:#8596AF;stroke-width:2" marker-end="url(#fds-tip)"></path>
+          <path d="M512 459H570V382H632" style="fill:none;stroke:#8596AF;stroke-width:2" marker-end="url(#fds-tip)"></path>
+          <text class="k" x="646" y="130">02　조건부 LLM 합성</text>
+          <rect x="646" y="216" width="520" height="272" rx="16" style="fill:#F1EEFA;stroke:#D6CAE6;stroke-width:1.6"></rect>
+          <text class="t" x="676" y="268">프로필 골격 + 경험 서술</text>
+          <text class="d" x="676" y="314">자료의 근거를 조건으로 기록 작성</text>
+          <path d="M676 342H1136" style="stroke:#D6CAE6;stroke-width:1.4"></path>
+          <text class="c" x="676" y="390" style="fill:#806497;font-weight:600">보존</text><text class="d" x="752" y="390">사건 · 연차 · 수치</text>
+          <text class="c" x="676" y="442" style="fill:#806497;font-weight:600">확장</text><text class="d" x="752" y="442">상황 · 작업 과정 · 회고</text>
+          <text class="c" x="646" y="532">입력 조건 · 필수 정보 · 기록 구조 검증</text>
+        </g>
+
+        <!-- 03 가상 사용자 프로필 -->
+        <g class="in dl-6">
+          <path d="M1178 352H1284" style="fill:none;stroke:#8596AF;stroke-width:2" marker-end="url(#fds-tip)"></path>
+          <text class="c" x="1196" y="336" style="font-size:20px">생성</text>
+          <text class="k" x="1296" y="130">03　가상 사용자 프로필</text>
+          <rect x="1296" y="152" width="416" height="400" rx="16" style="fill:#FFFFFF;stroke:#D9E3EF;stroke-width:1.6"></rect>
+          <rect x="1322" y="178" width="60" height="60" rx="15" style="fill:#E8E1F2"></rect>
+          <text x="1352" y="218" text-anchor="middle" style="font-family:var(--ex-font-ui);font-size:27px;font-weight:600;fill:#806497">P</text>
+          <text class="t" x="1400" y="206" style="font-size:29px">가상 프로필</text>
+          <text class="c" x="1400" y="238" style="font-size:20px">커리어 기록 합성 데이터</text>
+          <path d="M1322 266H1686" style="stroke:#DDE5EF;stroke-width:1.4"></path>
+          <text class="nm" x="1322" y="316">학력 · 직업 · 경력</text>
+          <text class="nm" x="1322" y="372">프로젝트 · 경험 기록</text>
+          <text class="d" x="1322" y="410" style="font-size:21px">수행 역할 → 행동 → 성과</text>
+          <rect x="1322" y="444" width="340" height="7" rx="3.5" style="fill:#E6ECF5"></rect>
+          <rect x="1322" y="466" width="296" height="7" rx="3.5" style="fill:#E6ECF5"></rect>
+          <rect x="1322" y="488" width="318" height="7" rx="3.5" style="fill:#E6ECF5"></rect>
+          <text class="c" x="1296" y="592" style="fill:#806497;font-size:21px">실제 자료의 근거를 결합한 합성 기록</text>
+        </g>
+
+        <text class="ax in in-fade dl-7" x="0" y="592">자료: 한국고용정보원 청년패널조사 YP2021 · AI Hub 채용면접 인터뷰 71592</text>
+      </svg>
+    </div>
+    <p class="concl in in-fade dl-8"><i class="ph ph-arrow-right"></i>관측된 경력 특성과 실제 경험 서술을 결합해, 가상 사용자의 커리어 기록 구성</p>
   </div>
 </section>
 
