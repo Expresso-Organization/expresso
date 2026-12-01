@@ -74,7 +74,7 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
   // 단계가 바뀌면 끌어 놓은 자리를 지우고 다음 자리로 날아간다.
   useEffect(() => { pin.current = null; motion.current?.fly(); }, [state.phase, state.scenario]);
 
-  // 매 프레임: 마크가 앉을 곳(닻)을 다시 재서 따라간다. 스크롤 · 답변이 길어지는 것을 그대로 따라간다.
+  // 매 프레임: 마크가 앉을 곳(닻)을 다시 재서 따라간다. 답변 · 선택지 · 카드에 앉은 단계는 그 자리에 붙어 늦음 없이 함께 움직인다(스크롤해도 카드와 마크 사이가 변하지 않는다).
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     motion.current = new MarkMotion(mark.current!, stretch.current!, body.current!, reduced);
@@ -82,7 +82,7 @@ function DemoStage({ state, setState }: { state: DemoState; setState: (update: (
     const tick = (now: number) => {
       setRunning(isRunning());
       const held = pin.current && canPick(phase.current) ? keepInside(pin.current.x, pin.current.y, SIZE.large) : null;
-      motion.current!.frame(now, held ?? measure(phase.current));
+      motion.current!.frame(now, held ?? measure(phase.current), !held && STUCK.has(phase.current));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -299,6 +299,14 @@ function typeInto(text: string) {
 const assistantCount = () => document.querySelectorAll('[data-slot="aui_assistant-message-root"]').length;
 const lastAssistant = () => [...document.querySelectorAll('[data-slot="aui_assistant-message-root"]')].at(-1) ?? null;
 
+/** 내용에 붙어 앉는 단계. 닻을 늦음 없이 따르고, 대상이 화면 밖으로 나가면 마크도 같이 나간다. */
+const STUCK = new Set<DemoPhase>(["brew", "choose", "look"]);
+
+/** 내용에 붙은 자리. 좌우만 화면 안으로 들이고 위아래는 대상을 그대로 따른다 — 대상이 스크롤로 나가면 마크도 같이 나간다. */
+function attach(x: number, y: number, size: number): Anchor {
+  return { x: Math.min(Math.max(x, size * 0.6), window.innerWidth - size * 0.6), y, size };
+}
+
 /** 마크가 화면 밖으로 나가지 않게 가운데 자리를 가장자리 안으로 들인다. */
 function keepInside(x: number, y: number, size: number): Anchor {
   return { x: Math.min(Math.max(x, size * 0.6), window.innerWidth - size * 0.6), y: Math.min(Math.max(y, size * 0.6), window.innerHeight - size * 0.6), size };
@@ -310,11 +318,11 @@ function measure(phase: DemoPhase): Anchor {
   const vh = window.innerHeight;
   const shell = composerBox();
   const inside = keepInside;
-  // 대상의 윗변 오른쪽에 앉는다. 컵 바닥이 윗변(화면 밖이면 화면 위 끝)에 닿는다.
+  // 대상의 윗변 오른쪽에 앉는다. 컵 바닥이 윗변에 닿고, 스크롤하면 대상과 함께 움직인다.
   const perch = (element: Element | null, pad: number, size: number) => {
     if (!element) return null;
     const rect = element.getBoundingClientRect();
-    return inside(rect.right + pad - size * 0.62, Math.max(rect.top - pad, 8) - size * (MARK_SEAT - 0.5) + 3, size);
+    return attach(rect.right + pad - size * 0.62, rect.top - pad - size * (MARK_SEAT - 0.5) + 3, size);
   };
 
   if (phase === "type" && shell) {
@@ -333,7 +341,7 @@ function measure(phase: DemoPhase): Anchor {
   if (choice) {
     const rect = choice.getBoundingClientRect();
     const size = SIZE.small;
-    return inside(rect.right - size * 0.42, rect.top + rect.height / 2 - size * 0.72, size);
+    return attach(rect.right - size * 0.42, rect.top + rect.height / 2 - size * 0.72, size);
   }
   if (phase === "brew" || phase === "choose") {
     const anchor = perch(lastAssistant(), 14, SIZE.large);
